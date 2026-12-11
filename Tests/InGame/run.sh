@@ -15,6 +15,7 @@ MODS="$RIMWORLD_DIR/Mods"
 MOD_COPY="$MODS/LRTest_LessRebuff"
 HARNESS_COPY="$MODS/LRTest_Harness"
 BACKUP="$WORK/log-backup"
+PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
 # reload checks the settings file that main leaves, so main runs first.
 SCENARIOS=(main reload)
@@ -44,6 +45,18 @@ for f in "$MOD_COPY" "$HARNESS_COPY"; do
   [ ! -e "$f" ] || die "$f is left from a run that didn't finish. Make sure no run is going, then delete it."
 done
 [ ! -e "$BACKUP" ] || die "$BACKUP holds RimWorld's logs from a run that didn't finish. Copy them back to $LOG_DIR, then delete it."
+[ ! -e "$PARKED" ] || die "$PARKED holds mods moved out of $MODS by a run that didn't finish. Move them back to $MODS, then delete it."
+
+# Any other copy of the mod in Mods, such as the one the build's DeployToRimWorld option makes, has the test copy's
+# packageId: the game would load only one of the two and log an error. Those are moved aside for the run.
+to_park=()
+for about in "$MODS"/*/About/About.xml; do
+  [ -f "$about" ] || continue
+  dir=${about%/About/About.xml}
+  if LC_ALL=C grep -q -i -E '<packageId>[[:space:]]*githubcreaker\.LessRebuff[[:space:]]*</packageId>' "$about"; then
+    to_park+=("${dir##*/}")
+  fi
+done
 
 echo "Building the mod and the harness"
 dotnet build "$ROOT/Source/LessRebuff" -c Release --disable-build-servers -nologo -v quiet
@@ -60,8 +73,23 @@ done
 # Invoked by the EXIT trap below, which shellcheck doesn't see.
 # shellcheck disable=SC2329
 cleanup() {
-  local status=$? restored=1 f
+  local status=$? restored=1 parked_back=1 f
   rm -rf "$MOD_COPY" "$HARNESS_COPY"
+  if [ -d "$PARKED" ]; then
+    for f in "$PARKED"/*; do
+      [ -e "$f" ] || continue
+      if [ -e "$MODS/${f##*/}" ] || ! mv "$f" "$MODS/"; then
+        parked_back=0
+      fi
+    done
+    if [ "$parked_back" = 1 ]; then
+      rm -f "$PARKED/.DS_Store"
+      rmdir "$PARKED" || echo "run.sh: $PARKED isn't empty; check it, then delete it" >&2
+    else
+      echo "run.sh: couldn't move every mod back to $MODS; the rest are in $PARKED" >&2
+      status=1
+    fi
+  fi
   for f in Player.log Player-prev.log; do
     if [ -e "$BACKUP/$f" ]; then
       cp -p "$BACKUP/$f" "$LOG_DIR/$f" || restored=0
@@ -79,6 +107,14 @@ cleanup() {
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
+
+if [ ${#to_park[@]} -gt 0 ]; then
+  mkdir -p "$PARKED"
+  for f in "${to_park[@]}"; do
+    echo "Moving Mods/$f aside for the run; it goes back afterwards"
+    mv "$MODS/$f" "$PARKED/"
+  done
+fi
 
 # -mod= loads only mods in the Mods folder (and every installed DLC), so both go there.
 rsync -a --exclude .DS_Store "$ROOT/Less Rebuff/" "$MOD_COPY/"
