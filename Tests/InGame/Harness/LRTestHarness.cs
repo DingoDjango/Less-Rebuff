@@ -179,7 +179,7 @@ namespace LRTest
                             "height " + longHeight + " (" + longBaseHeight + " as usual), shortened " + longShortened);
                         Check(longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
-                        Check(stateKept, "drawn with another text alignment, colour and font, the page looks the same and puts them back", stateDetail);
+                        Check(stateKept, "drawn with another text alignment, color and font, the page looks the same and puts them back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Count + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.VanillaMoodLimit == VanillaMood[Rebuffed] && first.VanillaOpinionLimit == VanillaOpinion[Rebuffed]
@@ -316,7 +316,7 @@ namespace LRTest
             }
         }
 
-        // The page is drawn with the caller's text alignment, colour and font set to others than the game's defaults: it
+        // The page is drawn with the caller's text alignment, color and font set to others than the game's defaults: it
         // must look the same, so take the same height, and put all three back as they were. The real ones are put back after.
         private void GuiStateChecks()
         {
@@ -510,7 +510,7 @@ namespace LRTest
         {
             Check(!File.Exists(SettingsPath()), "no settings file at startup");
 
-            // Defaults: Less Rebuff's original behaviour.
+            // Defaults: Less Rebuff's original behavior.
             CheckLimits("defaults applied at startup", new[] { 1, 1, 1, 1, 1, 1 }, VanillaOpinion);
             Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff, "the defaults are the Less Rebuff preset");
             Check(LessRebuffSettings.AllPresets.OrderBy(x => x).SequenceEqual(Enum.GetValues<LessRebuffSettings.Preset>().OrderBy(x => x)),
@@ -534,7 +534,7 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.Vanilla);
             RomanceThoughts.Apply(Settings);
             CheckLimits("Vanilla preset", VanillaMood, VanillaOpinion);
-            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.Vanilla, "the Vanilla preset is recognised");
+            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.Vanilla, "the Vanilla preset is recognized");
             for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
                 ThoughtDef mood = RomanceThoughts.All[i].MoodDef;
@@ -564,7 +564,7 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuffOpinion);
             RomanceThoughts.Apply(Settings);
             CheckLimits("Less Rebuff + opinion preset", new[] { 1, 1, 1, 1, 1, 1 }, new[] { 1, 1, 1, 1, 1, 1 });
-            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuffOpinion, "the Less Rebuff + opinion preset is recognised");
+            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuffOpinion, "the Less Rebuff + opinion preset is recognized");
             OpinionStacking("with Less Rebuff + opinion", Rebuffed, 3, 1);
             OpinionStacking("with Less Rebuff + opinion", HadToRebuff, 3, 1);
             // The limit is per person: a penalty about someone else doesn't remove this one.

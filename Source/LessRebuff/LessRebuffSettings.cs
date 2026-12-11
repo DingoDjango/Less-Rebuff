@@ -23,7 +23,7 @@ namespace LessRebuff
             /// <summary>Every limit as the game sets it.</summary>
             Vanilla,
 
-            /// <summary>Less Rebuff's original behaviour: mood penalties don't stack, opinion penalties stack as in the game.</summary>
+            /// <summary>Less Rebuff's original behavior: mood penalties don't stack, opinion penalties stack as in the game.</summary>
             LessRebuff,
 
             /// <summary>Neither mood nor opinion penalties stack.</summary>

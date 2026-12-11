@@ -1,0 +1,73 @@
+# The docs, comments and the mod's English text use American spelling, as RimWorld and its API do (GUI.color).
+# The list holds the British forms most likely here; add others as they turn up.
+extends: substitution
+message: "Use American spelling: '%s' instead of '%s'."
+level: error
+ignorecase: true
+swap:
+  # -our
+  behaviour: behavior
+  behaviours: behaviors
+  behavioural: behavioral
+  colour: color
+  colours: colors
+  coloured: colored
+  colouring: coloring
+  favour: favor
+  favours: favors
+  favoured: favored
+  favourite: favorite
+  honour: honor
+  honoured: honored
+  labour: labor
+  neighbour: neighbor
+  neighbours: neighbors
+  armour: armor
+  humour: humor
+  rumour: rumor
+  # -ise, -isation
+  recognise: recognize
+  recognised: recognized
+  recognises: recognizes
+  recognising: recognizing
+  realise: realize
+  realised: realized
+  initialise: initialize
+  initialised: initialized
+  initialisation: initialization
+  serialise: serialize
+  serialised: serialized
+  serialisation: serialization
+  normalise: normalize
+  normalised: normalized
+  customise: customize
+  customised: customized
+  optimise: optimize
+  optimised: optimized
+  organise: organize
+  organised: organized
+  prioritise: prioritize
+  summarise: summarize
+  minimise: minimize
+  maximise: maximize
+  localise: localize
+  localised: localized
+  localisation: localization
+  synchronise: synchronize
+  utilise: utilize
+  visualise: visualize
+  analyse: analyze
+  analysed: analyzed
+  # Doubled l, -re, and others
+  cancelled: canceled
+  cancelling: canceling
+  labelled: labeled
+  labelling: labeling
+  modelled: modeled
+  travelled: traveled
+  centre: center
+  centred: centered
+  grey: gray
+  greyed: grayed
+  licence: license
+  catalogue: catalog

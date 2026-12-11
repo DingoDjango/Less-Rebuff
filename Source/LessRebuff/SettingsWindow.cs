@@ -37,12 +37,12 @@ namespace LessRebuff
         public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, colour and font.
+        /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, color and font.
         /// </summary>
         /// <returns>The height the page used, which the in-game tests compare with the window's.</returns>
         public static float Draw(Rect inRect, LessRebuffSettings settings)
         {
-            // The page draws from the game's defaults, and it and the game's widgets set the text alignment, colour and
+            // The page draws from the game's defaults, and it and the game's widgets set the text alignment, color and
             // font as they go. The caller's are put back after, also if anything throws: the game's window catches the
             // exception, but would leave them for everything it draws next.
             TextAnchor anchor = Text.Anchor;
@@ -225,7 +225,7 @@ namespace LessRebuff
         /// <summary>
         /// A [-] or [+] button, which is inactive where it can't change the limit. The game's own button, given
         /// active: false, only ignores the click: it still looks, lights up and sounds like an active one. So an inactive
-        /// one is drawn here instead, dimmed with the colour of the game's disabled checkboxes, without any response to
+        /// one is drawn here instead, dimmed with the color of the game's disabled checkboxes, without any response to
         /// the mouse.
         /// </summary>
         private static bool StepButton(Rect rect, string label, bool active)

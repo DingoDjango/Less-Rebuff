@@ -3,12 +3,12 @@
 
   <!-- Mod settings page: Options > Mod settings > Less Rebuff. Each _Desc text is a tooltip. -->
 
-  <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once. The default is Less Rebuff's original behaviour: mood penalties don't stack, and opinion penalties stack as in the game.</LessRebuff_Intro>
+  <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once. The default is Less Rebuff's original behavior: mood penalties don't stack, and opinion penalties stack as in the game.</LessRebuff_Intro>
 
   <LessRebuff_Preset_Vanilla>Vanilla</LessRebuff_Preset_Vanilla>
   <LessRebuff_Preset_Vanilla_Desc>Every penalty stacks as in the game, as if this mod weren't loaded.</LessRebuff_Preset_Vanilla_Desc>
   <LessRebuff_Preset_LessRebuff>Less Rebuff</LessRebuff_Preset_LessRebuff>
-  <LessRebuff_Preset_LessRebuff_Desc>Less Rebuff's original behaviour, and the default: each mood penalty applies once at most, and opinion penalties stack as in the game.</LessRebuff_Preset_LessRebuff_Desc>
+  <LessRebuff_Preset_LessRebuff_Desc>Less Rebuff's original behavior, and the default: each mood penalty applies once at most, and opinion penalties stack as in the game.</LessRebuff_Preset_LessRebuff_Desc>
   <LessRebuff_Preset_LessRebuffOpinion>Less Rebuff + opinion</LessRebuff_Preset_LessRebuffOpinion>
   <LessRebuff_Preset_LessRebuffOpinion_Desc>Each mood penalty applies once at most, and so does each opinion penalty about the same person. In the game only the first two (a failed romance, either way) stack opinion, up to 5 times each.</LessRebuff_Preset_LessRebuffOpinion_Desc>
 
