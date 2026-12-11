@@ -17,11 +17,21 @@ namespace LessRebuff
         private const float NumberWidth = 40f;
         private const float EventColumnShare = 0.44f;
 
+        /// <summary>
+        /// Whether every limit and "(vanilla ...)" label fitted its space in the last <see cref="Draw"/>. A label that
+        /// doesn't fit, as a long translation might not, is cut short with "...". The in-game tests check this.
+        /// </summary>
+        public static bool LastDrawFitted { get; private set; }
+
+        /// <summary>A limit as the page shows it: the number, or "no limit" for a negative limit.</summary>
+        public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString();
+
         /// <summary>Draws the page in <paramref name="inRect"/>.</summary>
         /// <returns>The height the page used, which the in-game tests compare with the window's.</returns>
         public static float Draw(Rect inRect, LessRebuffSettings settings)
         {
             RomanceThoughts.FindDefs();
+            LastDrawFitted = true;
             bool changed = false;
             Listing_Standard listing = new Listing_Standard();
             listing.Begin(inRect);
@@ -59,6 +69,9 @@ namespace LessRebuff
             TooltipHandler.TipRegion(moodColumn, "LessRebuff_ColumnMood_Desc".Translate());
             TooltipHandler.TipRegion(opinionColumn, "LessRebuff_ColumnOpinion_Desc".Translate());
 
+            // Room for the widest limit text, which is "no limit" in English.
+            float numberWidth = Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f);
+
             for (int i = 0; i < RomanceThoughts.All.Length; i++)
             {
                 RomanceThought t = RomanceThoughts.All[i];
@@ -69,12 +82,12 @@ namespace LessRebuff
                 Widgets.Label(eventColumn, ("LessRebuff_Event_" + t.key).Translate());
                 Text.Anchor = TextAnchor.UpperLeft;
                 TooltipHandler.TipRegion(eventColumn, EventTip(t));
-                if (LimitCell(moodColumn, t.moodDef != null, settings.MoodLimit(i), t.vanillaMoodLimit, out int mood))
+                if (LimitCell(moodColumn, numberWidth, t.moodDef != null, settings.MoodLimit(i), t.vanillaMoodLimit, out int mood))
                 {
                     settings.SetMoodLimit(i, mood);
                     changed = true;
                 }
-                if (LimitCell(opinionColumn, t.opinionDef != null, settings.OpinionLimit(i), t.vanillaOpinionLimit, out int opinion))
+                if (LimitCell(opinionColumn, numberWidth, t.opinionDef != null, settings.OpinionLimit(i), t.vanillaOpinionLimit, out int opinion))
                 {
                     settings.SetOpinionLimit(i, opinion);
                     changed = true;
@@ -108,7 +121,7 @@ namespace LessRebuff
 
         /// <summary>Draws one limit as "[-] 3 [+] (vanilla 5)".</summary>
         /// <returns>Whether a button changed the limit, which is then in <paramref name="newLimit"/>.</returns>
-        private static bool LimitCell(Rect cell, bool available, int limit, int vanilla, out int newLimit)
+        private static bool LimitCell(Rect cell, float numberWidth, bool available, int limit, int vanilla, out int newLimit)
         {
             newLimit = limit;
             if (!available)
@@ -121,33 +134,45 @@ namespace LessRebuff
                 return false;
             }
 
-            // Another mod may have set the game's own limit to none (below 1).
-            bool noLimit = limit < LessRebuffSettings.Lowest;
-            int highest = Math.Max(LessRebuffSettings.Highest, vanilla);
             float buttonY = cell.y + (cell.height - ButtonSize) / 2f;
             Rect minus = new Rect(cell.x, buttonY, ButtonSize, ButtonSize);
-            Rect number = new Rect(minus.xMax, cell.y, NumberWidth, cell.height);
+            Rect number = new Rect(minus.xMax, cell.y, numberWidth, cell.height);
             Rect plus = new Rect(number.xMax, buttonY, ButtonSize, ButtonSize);
             Rect vanillaLabel = new Rect(plus.xMax + 8f, cell.y, Math.Max(0f, cell.xMax - plus.xMax - 8f), cell.height);
 
-            if (Widgets.ButtonText(minus, "-", active: noLimit || limit > LessRebuffSettings.Lowest))
+            // The game's own limit may be below 1, set by another mod; StepLimit says where the page offers it.
+            int down = LessRebuffSettings.StepLimit(limit, vanilla, -1);
+            int up = LessRebuffSettings.StepLimit(limit, vanilla, 1);
+            if (Widgets.ButtonText(minus, "-", active: down != limit))
             {
-                newLimit = noLimit ? highest : limit - 1;
+                newLimit = down;
             }
-            if (Widgets.ButtonText(plus, "+", active: !noLimit && limit < highest))
+            if (Widgets.ButtonText(plus, "+", active: up != limit))
             {
-                newLimit = limit + 1;
+                newLimit = up;
             }
 
             Text.Anchor = TextAnchor.MiddleCenter;
-            Widgets.Label(number, noLimit ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString());
+            FittedLabel(number, LimitText(limit));
             Text.Anchor = TextAnchor.MiddleLeft;
             GUI.color = Color.gray;
-            string vanillaText = vanilla < LessRebuffSettings.Lowest ? "LessRebuff_NoLimit".Translate().ToString() : vanilla.ToString();
-            Widgets.Label(vanillaLabel, "LessRebuff_Vanilla".Translate(vanillaText));
+            FittedLabel(vanillaLabel, "LessRebuff_Vanilla".Translate(LimitText(vanilla)));
             GUI.color = Color.white;
             Text.Anchor = TextAnchor.UpperLeft;
             return newLimit != limit;
+        }
+
+        /// <summary>A one-line label, cut short with "..." (the whole text in a tooltip) if it is too wide.</summary>
+        private static void FittedLabel(Rect rect, string text)
+        {
+            if (Text.CalcSize(text).x <= rect.width)
+            {
+                Widgets.Label(rect, text);
+                return;
+            }
+            LastDrawFitted = false;
+            Widgets.Label(rect, text.Truncate(rect.width));
+            TooltipHandler.TipRegion(rect, text);
         }
 
         /// <summary>The event's description, then its two thoughts as the game defines them.</summary>

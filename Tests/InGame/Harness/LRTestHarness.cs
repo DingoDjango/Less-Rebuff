@@ -36,6 +36,7 @@ namespace LRTest
         private bool drawPending;
         private float drawnHeight = -1f;
         private string drawException;
+        private bool drawFitted, belowOneShown, belowOneFitted;
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -108,6 +109,13 @@ namespace LRTest
                         Check(drawException == null, "the settings page draws without an exception", drawException);
                         Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",
                             "used " + drawnHeight + " of " + SettingsRect.height);
+                        Check(drawFitted, "every limit on the settings page fits its space");
+                        Check(belowOneShown && belowOneFitted, "with game limits below 1, the page shows \"" + SettingsWindow.LimitText(-1) + "\" and 0, and they fit",
+                            "shown " + belowOneShown + ", fitted " + belowOneFitted);
+                        RomanceThought first = RomanceThoughts.All[Rebuffed];
+                        Check(first.vanillaMoodLimit == VanillaMood[Rebuffed] && first.vanillaOpinionLimit == VanillaOpinion[Rebuffed]
+                            && first.moodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.opinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed),
+                            "after that, the real game limits are back and the game still has the settings' limits");
                         PersistenceChecks();
                         step = 9;
                         return;
@@ -137,6 +145,30 @@ namespace LRTest
             try
             {
                 drawnHeight = SettingsWindow.Draw(SettingsRect, Settings);
+                drawFitted = SettingsWindow.LastDrawFitted;
+
+                // Again, with game limits below 1 on the first row, as another mod might set them: none for mood, 0 for
+                // opinion. Nothing is clicked, so the page doesn't apply them to the game. Everything is put back after.
+                RomanceThought t = RomanceThoughts.All[Rebuffed];
+                int mood = Settings.MoodLimit(Rebuffed), opinion = Settings.OpinionLimit(Rebuffed);
+                int vanillaMood = t.vanillaMoodLimit, vanillaOpinion = t.vanillaOpinionLimit;
+                try
+                {
+                    t.vanillaMoodLimit = -1;
+                    t.vanillaOpinionLimit = 0;
+                    Settings.SetMoodLimit(Rebuffed, -1);
+                    Settings.SetOpinionLimit(Rebuffed, 0);
+                    belowOneShown = Settings.MoodLimit(Rebuffed) == -1 && Settings.OpinionLimit(Rebuffed) == 0;
+                    SettingsWindow.Draw(SettingsRect, Settings);
+                    belowOneFitted = SettingsWindow.LastDrawFitted;
+                }
+                finally
+                {
+                    t.vanillaMoodLimit = vanillaMood;
+                    t.vanillaOpinionLimit = vanillaOpinion;
+                    Settings.SetMoodLimit(Rebuffed, mood);
+                    Settings.SetOpinionLimit(Rebuffed, opinion);
+                }
             }
             catch (Exception e)
             {
@@ -252,6 +284,58 @@ namespace LRTest
             Gain(RomanceThoughts.All[BrokeUp].moodDef, b, c, d);
             Check(Memories(a, RomanceThoughts.All[BrokeUp].moodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
             ClearAll();
+
+            LimitStepChecks();
+        }
+
+        // The settings page's [-] and [+] buttons, also for a game limit below 1, which only another mod would set: 0
+        // (the game drops the thought at once) comes below 1, and a negative limit (no limit) above the highest.
+        private void LimitStepChecks()
+        {
+            // { the game's own limit, the limit now, [-] gives, [+] gives }
+            int[][] cases =
+            {
+                new[] { 5, 1, 1, 2 }, new[] { 5, 5, 4, 6 }, new[] { 5, 10, 9, 10 },
+                new[] { 12, 10, 9, 11 }, new[] { 12, 12, 11, 12 },
+                new[] { -1, -1, 10, -1 }, new[] { -1, 10, 9, -1 }, new[] { -1, 1, 1, 2 },
+                new[] { 0, 0, 0, 1 }, new[] { 0, 1, 0, 2 }, new[] { 0, 10, 9, 10 },
+            };
+            string wrong = string.Join("; ", cases
+                .Where(x => LessRebuffSettings.StepLimit(x[1], x[0], -1) != x[2] || LessRebuffSettings.StepLimit(x[1], x[0], 1) != x[3])
+                .Select(x => "game " + x[0] + ", limit " + x[1] + ": [-] " + LessRebuffSettings.StepLimit(x[1], x[0], -1) + ", [+] " + LessRebuffSettings.StepLimit(x[1], x[0], 1)));
+            Check(wrong.Length == 0, "the [-] and [+] buttons give the expected limit in " + cases.Length + " cases", wrong);
+
+            foreach (int vanilla in new[] { 5, 12, 0, -1 })
+            {
+                HashSet<int> offered = Reachable(vanilla, vanilla);
+                HashSet<int> expected = new HashSet<int>(Enumerable.Range(1, Math.Max(LessRebuffSettings.Highest, vanilla))) { vanilla };
+                int[] stuck = offered.Where(v => !Reachable(v, vanilla).Contains(vanilla)).OrderBy(v => v).ToArray();
+                Check(offered.SetEquals(expected) && stuck.Length == 0,
+                    "with the game's own limit at " + vanilla + ", the buttons offer " + (vanilla < 1 ? "it and " : "") + "1 to " + Math.Max(LessRebuffSettings.Highest, vanilla) + ", and every one leads back to it",
+                    "offered " + string.Join(" ", offered.OrderBy(v => v)) + (stuck.Length > 0 ? "; no way back from " + string.Join(" ", stuck) : ""));
+            }
+
+            Check(SettingsWindow.LimitText(-1) == "LessRebuff_NoLimit".Translate().ToString() && SettingsWindow.LimitText(0) == "0" && SettingsWindow.LimitText(3) == "3",
+                "the page shows a negative limit as \"" + SettingsWindow.LimitText(-1) + "\" and 0 as 0");
+        }
+
+        // Every limit the buttons can reach from start.
+        private static HashSet<int> Reachable(int start, int vanilla)
+        {
+            HashSet<int> seen = new HashSet<int> { start };
+            Queue<int> queue = new Queue<int>(seen);
+            while (queue.Count > 0)
+            {
+                int limit = queue.Dequeue();
+                foreach (int next in new[] { LessRebuffSettings.StepLimit(limit, vanilla, -1), LessRebuffSettings.StepLimit(limit, vanilla, 1) })
+                {
+                    if (seen.Add(next))
+                    {
+                        queue.Enqueue(next);
+                    }
+                }
+            }
+            return seen;
         }
 
         // Saves a mix of settings, reads the file and loads it back. Leaves the file for the reload scenario.

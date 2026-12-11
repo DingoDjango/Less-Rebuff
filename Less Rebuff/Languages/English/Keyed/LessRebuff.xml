@@ -24,8 +24,8 @@
 
   <!-- {0}: the game's own limit, or LessRebuff_NoLimit. -->
   <LessRebuff_Vanilla>(vanilla {0})</LessRebuff_Vanilla>
-  <!-- Shown for a limit another mod has removed. -->
-  <LessRebuff_NoLimit>none</LessRebuff_NoLimit>
+  <!-- Shown in place of a number when another mod has removed the game's limit. Keep it short: it shares a narrow column. -->
+  <LessRebuff_NoLimit>no limit</LessRebuff_NoLimit>
   <!-- Shown instead of a limit when the game has no such thought, as when another mod removed it. -->
   <LessRebuff_NotInGame>not in this game</LessRebuff_NotInGame>
 

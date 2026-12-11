@@ -1,3 +1,4 @@
+using System;
 using Verse;
 
 namespace LessRebuff
@@ -73,6 +74,46 @@ namespace LessRebuff
             }
         }
 
+        /// <summary>
+        /// The limit one step down (<paramref name="direction"/> below 0) or up from <paramref name="limit"/> on the
+        /// settings page, or <paramref name="limit"/> itself if there is no step that way.
+        /// </summary>
+        /// <remarks>
+        /// The page offers <see cref="Lowest"/> to <see cref="Highest"/>, or to the game's own limit if that is higher.
+        /// Another mod may have set the game's own limit below 1, and the page offers that value too, where the game
+        /// puts it: 0 makes the game drop the thought as soon as a colonist gains it, so it comes below 1; a negative
+        /// limit means no limit, so it comes above the highest.
+        /// </remarks>
+        public static int StepLimit(int limit, int vanilla, int direction)
+        {
+            int highest = Math.Max(Highest, vanilla);
+            if (direction < 0)
+            {
+                if (limit < 0)
+                {
+                    return highest;
+                }
+                if (limit > Lowest)
+                {
+                    return limit - 1;
+                }
+                return limit == Lowest && vanilla == 0 ? 0 : limit;
+            }
+            if (limit < 0)
+            {
+                return limit;
+            }
+            if (limit < Lowest)
+            {
+                return Lowest;
+            }
+            if (limit < highest)
+            {
+                return limit + 1;
+            }
+            return vanilla < 0 ? vanilla : limit;
+        }
+
         /// <summary>The preset whose limits are all in effect now, or null if the settings match none.</summary>
         public Preset? CurrentPreset()
         {
@@ -106,8 +147,9 @@ namespace LessRebuff
                 Scribe_Values.Look(ref opinionLimits[i], "opinion_" + key, DefaultOpinionLimit);
                 if (Scribe.mode == LoadSaveMode.LoadingVars)
                 {
-                    // A limit of 0 or less, from a hand-edited file, would make the game drop the thought as soon as a
-                    // colonist gained it.
+                    // The page stores only Vanilla or 1 and up. Anything else comes from a hand-edited file: 0 would make
+                    // the game drop the thought as soon as a colonist gained it, and other negative values would mean no
+                    // limit, which the page offers only when it is the game's own (stored as Vanilla).
                     moodLimits[i] = Sanitized(moodLimits[i]);
                     opinionLimits[i] = Sanitized(opinionLimits[i]);
                 }
