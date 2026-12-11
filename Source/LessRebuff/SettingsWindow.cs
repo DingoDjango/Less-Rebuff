@@ -16,7 +16,7 @@ namespace LessRebuff
     public static class SettingsWindow
     {
         private const float RowHeight = 30f;
-        private const float ButtonSize = 24f;
+        internal const float ButtonSize = 24f;
         private const float NumberWidth = 40f;
         private const float EventColumnShare = 0.44f;
 
@@ -37,22 +37,25 @@ namespace LessRebuff
         public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
-        /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, color and font.
+        /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, color, font and word wrap.
         /// </summary>
         /// <returns>The height the page used, which the in-game tests compare with the window's.</returns>
         public static float Draw(Rect inRect, LessRebuffSettings settings)
         {
-            // The page draws from the game's defaults, and it and the game's widgets set the text alignment, color and
-            // font as they go. The caller's are put back after, also if anything throws: the game's window catches the
-            // exception, but would leave them for everything it draws next.
+            ArgumentNullException.ThrowIfNull(settings);
+            // The page draws from the game's defaults, and it and the game's widgets set the text alignment, color, font
+            // and word wrap as they go. The caller's are put back after, also if anything throws: the game's window catches
+            // the exception, but would leave them for everything it draws next.
             TextAnchor anchor = Text.Anchor;
             Color color = GUI.color;
             GameFont font = Text.Font;
+            bool wrap = Text.WordWrap;
             try
             {
                 Text.Anchor = TextAnchor.UpperLeft;
                 GUI.color = Color.white;
                 Text.Font = GameFont.Small;
+                Text.WordWrap = true;
                 return DrawPage(inRect, settings);
             }
             finally
@@ -60,6 +63,7 @@ namespace LessRebuff
                 Text.Anchor = anchor;
                 GUI.color = color;
                 Text.Font = font;
+                Text.WordWrap = wrap;
             }
         }
 
@@ -112,8 +116,7 @@ namespace LessRebuff
             HeaderWithTip(opinionColumn, "LessRebuff_ColumnOpinion");
             Text.Anchor = TextAnchor.UpperLeft;
 
-            // Room for the widest limit text, which is "no limit" in English.
-            float numberWidth = Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f);
+            float numberWidth = NumberColumnWidth(moodColumn.width);
 
             for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
@@ -157,10 +160,20 @@ namespace LessRebuff
 
         private static string PresetKey(LessRebuffSettings.Preset preset) => "LessRebuff_Preset_" + preset;
 
+        /// <summary>The width of the mood column, and of the opinion column, on a page <paramref name="width"/> wide.</summary>
+        internal static float LimitColumnWidth(float width) => (width - width * EventColumnShare) / 2f;
+
+        /// <summary>
+        /// The width of the limit's number between [-] and [+]: room for the widest limit text, which is "no limit" in English,
+        /// but never so much that the [+] button leaves the column. A longer text is cut short there, like any other.
+        /// </summary>
+        internal static float NumberColumnWidth(float limitColumnWidth) =>
+            Math.Min(Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f), Math.Max(0f, limitColumnWidth - 2f * ButtonSize));
+
         private static void Columns(Rect row, out Rect eventColumn, out Rect moodColumn, out Rect opinionColumn)
         {
             float eventWidth = row.width * EventColumnShare;
-            float limitWidth = (row.width - eventWidth) / 2f;
+            float limitWidth = LimitColumnWidth(row.width);
             eventColumn = new Rect(row.x + 4f, row.y, eventWidth - 8f, row.height);
             moodColumn = new Rect(row.x + eventWidth, row.y, limitWidth, row.height);
             opinionColumn = new Rect(moodColumn.xMax, row.y, limitWidth, row.height);
@@ -221,7 +234,6 @@ namespace LessRebuff
             return newLimit != limit;
         }
 
-        /// <summary>A one-line label, cut short with "..." (the whole text in a tooltip) if it is too wide.</summary>
         /// <summary>
         /// A [-] or [+] button, which is inactive where it can't change the limit. The game's own button, given
         /// active: false, only ignores the click: it still looks, lights up and sounds like an active one. So an inactive
@@ -266,6 +278,11 @@ namespace LessRebuff
                     shortened.Clear();
                 }
                 result = text.Truncate(width);
+                // The game's Truncate keeps "..." however little room there is; with less room than that, draw nothing.
+                if (Text.CalcSize(result).x > width)
+                {
+                    result = "";
+                }
                 shortened[key] = result;
             }
             return result;
@@ -275,7 +292,13 @@ namespace LessRebuff
         /// <returns>Whether it fitted, so a caller can put the full text in the tooltip if it didn't.</returns>
         private static bool FittedLabel(Rect rect, string text)
         {
-            Widgets.Label(rect, Fitted(text, rect.width, out bool fits));
+            // Without word wrap, as the game's one-line buttons draw their labels: a text that measures as fitting can't
+            // then break onto a second line at the very edge of its space.
+            string fitted = Fitted(text, rect.width, out bool fits);
+            bool wrap = Text.WordWrap;
+            Text.WordWrap = false;
+            Widgets.Label(rect, fitted);
+            Text.WordWrap = wrap;
             return fits;
         }
 
@@ -308,6 +331,7 @@ namespace LessRebuff
         /// </summary>
         public static string EventTip(RomanceThought t)
         {
+            ArgumentNullException.ThrowIfNull(t);
             StringBuilder tip = new StringBuilder(("LessRebuff_Event_" + t.key + "_Desc").Translate());
             string separator = "\n\n";
             // RimWorld runs in en-US, which writes these numbers as the invariant culture does.

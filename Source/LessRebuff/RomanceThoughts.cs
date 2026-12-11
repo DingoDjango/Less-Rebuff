@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using Verse;
@@ -117,6 +118,7 @@ namespace LessRebuff
         /// <summary>Sets every thought's limit from the settings.</summary>
         public static void Apply(LessRebuffSettings settings)
         {
+            ArgumentNullException.ThrowIfNull(settings);
             FindDefs();
             for (int i = 0; i < All.Count; i++)
             {

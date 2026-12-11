@@ -54,6 +54,8 @@ namespace LRTest
         private int longTips = -1, longTexts = -1;
         private string longDetail = "not drawn";
         private string stateDetail = "not drawn";
+        private bool longNumberFits;
+        private string longNumberDetail = "not drawn";
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -129,7 +131,7 @@ namespace LRTest
                         }
                         else if (frames == 22 && longShotPath != null)
                         {
-                            shotKeys = LongTextKeys();
+                            shotKeys = LongTextKeys().Append(NoLimitKey).ToArray();
                             shotOriginals = MakeTextsLong(shotKeys);
                         }
                         else if (frames == 24 && longShotPath != null)
@@ -179,7 +181,8 @@ namespace LRTest
                             "height " + longHeight + " (" + longBaseHeight + " as usual), shortened " + longShortened);
                         Check(longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
-                        Check(stateKept, "drawn with another text alignment, color and font, the page looks the same and puts them back", stateDetail);
+                        Check(longNumberFits, "with \"no limit\" far too long, the [-] and [+] buttons and the number between them stay within their column", longNumberDetail);
+                        Check(stateKept, "drawn with another text alignment, color and font, and word wrap off, the page looks the same and puts all four back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Count + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.VanillaMoodLimit == VanillaMood[Rebuffed] && first.VanillaOpinionLimit == VanillaOpinion[Rebuffed]
@@ -316,28 +319,33 @@ namespace LRTest
             }
         }
 
-        // The page is drawn with the caller's text alignment, color and font set to others than the game's defaults: it
-        // must look the same, so take the same height, and put all three back as they were. The real ones are put back after.
+        // The page is drawn with the caller's text alignment, color and font set to others than the game's defaults, and word
+        // wrap off: it must look the same, so take the same height, and put all four back as they were. The real ones are
+        // put back after.
         private void GuiStateChecks()
         {
             TextAnchor anchor = Text.Anchor;
             Color color = GUI.color;
             GameFont font = Text.Font;
+            bool wrap = Text.WordWrap;
             try
             {
                 Color tint = new Color(1f, 0.5f, 0.5f, 0.5f);
                 Text.Anchor = TextAnchor.LowerRight;
                 GUI.color = tint;
                 Text.Font = GameFont.Tiny;
+                Text.WordWrap = false;
                 float height = SettingsWindow.Draw(SettingsRect, Settings);
-                stateKept = height == drawnHeight && Text.Anchor == TextAnchor.LowerRight && GUI.color == tint && Text.Font == GameFont.Tiny;
-                stateDetail = "height " + height + " (" + drawnHeight + " as usual), then " + Text.Anchor + ", " + GUI.color + ", " + Text.Font;
+                stateKept = height == drawnHeight && Text.Anchor == TextAnchor.LowerRight && GUI.color == tint && Text.Font == GameFont.Tiny && !Text.WordWrap;
+                stateDetail = "height " + height + " (" + drawnHeight + " as usual), then " + Text.Anchor + ", " + GUI.color + ", " + Text.Font
+                    + ", word wrap " + Text.WordWrap;
             }
             finally
             {
                 Text.Anchor = anchor;
                 GUI.color = color;
                 Text.Font = font;
+                Text.WordWrap = wrap;
             }
         }
 
@@ -354,7 +362,7 @@ namespace LRTest
             Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
             string[] keys = LongTextKeys();
             longTexts = keys.Length;
-            string[] originals = null;
+            string[] originals = null, noLimitOriginal = null;
             Vector2 mouse = Event.current.mousePosition;
             bool edges = DebugViewSettings.drawTooltipEdges;
             try
@@ -386,6 +394,14 @@ namespace LRTest
                 bool[] shown = ids.Select(id => activeTips.Contains(id)).ToArray();
                 longTips = shown.Count(x => x);
                 longDetail = "missing: " + string.Join(", ", keys.Where((_, i) => !shown[i]));
+
+                // "No limit" sets the width of every limit's number, shown or not, so a long one must not push the [+]
+                // buttons out of their column.
+                noLimitOriginal = MakeTextsLong(new[] { NoLimitKey });
+                float column = SettingsWindow.LimitColumnWidth(SettingsRect.width);
+                float number = SettingsWindow.NumberColumnWidth(column);
+                longNumberFits = 2f * SettingsWindow.ButtonSize + number <= column;
+                longNumberDetail = "buttons " + 2f * SettingsWindow.ButtonSize + " and number " + number + " in a column of " + column;
             }
             finally
             {
@@ -393,12 +409,19 @@ namespace LRTest
                 {
                     RestoreTexts(keys, originals);
                 }
+                if (noLimitOriginal != null)
+                {
+                    RestoreTexts(new[] { NoLimitKey }, noLimitOriginal);
+                }
                 Array.Copy(savedMoods, moods, moods.Length);
                 DebugViewSettings.drawTooltipEdges = edges;
                 Event.current.mousePosition = mouse;
             }
-            longRestored = originals != null && keys.Select((k, i) => k.Translate() == originals[i]).All(x => x);
+            longRestored = originals != null && keys.Select((k, i) => k.Translate() == originals[i]).All(x => x)
+                && noLimitOriginal != null && NoLimitKey.Translate() == noLimitOriginal[0];
         }
+
+        private const string NoLimitKey = "LessRebuff_NoLimit";
 
         // The keys of the page's one-line texts that the long-text checks and screenshot make too long.
         private static string[] LongTextKeys() => RomanceThoughts.All.Select(t => "LessRebuff_Event_" + t.key)
@@ -589,6 +612,38 @@ namespace LRTest
 
             LimitStepChecks();
             EventTipChecks();
+            NullArgumentChecks();
+        }
+
+        // Another mod calling the mod's public methods with null gets an ArgumentNullException that names the argument,
+        // not a NullReferenceException from inside them, and nothing changes.
+        private void NullArgumentChecks()
+        {
+            string Limits() => string.Join(" ", RomanceThoughts.All.Select(t => t.MoodDef?.stackLimit + "/" + t.OpinionDef?.stackLimitForSameOtherPawn));
+            static string Thrown(Action call)
+            {
+                try
+                {
+                    call();
+                    return "nothing";
+                }
+                catch (ArgumentNullException e)
+                {
+                    return "ArgumentNullException(" + e.ParamName + ")";
+                }
+                catch (Exception e)
+                {
+                    return e.GetType().Name;
+                }
+            }
+            string before = Limits();
+            string apply = Thrown(() => RomanceThoughts.Apply(null));
+            string draw = Thrown(() => SettingsWindow.Draw(SettingsRect, null));
+            string tip = Thrown(() => SettingsWindow.EventTip(null));
+            string after = Limits();
+            Check(apply == "ArgumentNullException(settings)" && draw == "ArgumentNullException(settings)" && tip == "ArgumentNullException(t)" && after == before,
+                "the mod's public methods, given null, throw an ArgumentNullException that names the argument, and change nothing",
+                "Apply: " + apply + ", Draw: " + draw + ", EventTip: " + tip + "; limits " + before + " then " + after);
         }
 
         // Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
