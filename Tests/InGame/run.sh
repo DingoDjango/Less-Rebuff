@@ -64,7 +64,7 @@ dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -no
 
 # Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end.
 mkdir -p "$BACKUP" "$RESULTS"
-rm -f "$RESULTS/settings-window.png"
+rm -f "$RESULTS/settings-window.png" "$RESULTS/settings-window-long-texts.png"
 for f in Player.log Player-prev.log; do
   if [ -e "$LOG_DIR/$f" ]; then
     cp -p "$LOG_DIR/$f" "$BACKUP/$f"
@@ -214,8 +214,9 @@ done
 
 echo
 echo "Logs: $RESULTS"
-# main saves one with a window, for a person to look at.
+# main saves two with a window, for a person to look at: as it is, and with texts too long for their space.
 if [ -f "$RESULTS/settings-window.png" ]; then
-  echo "Screenshot of the settings window: $RESULTS/settings-window.png"
+  echo "Screenshots of the settings window: $RESULTS/settings-window.png"
+  echo "  and with texts too long for their space: $RESULTS/settings-window-long-texts.png"
 fi
 exit "$failed"

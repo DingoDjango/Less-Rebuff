@@ -20,7 +20,7 @@ Options > Mod settings > Less Rebuff shows one row per event above, with two lim
 - **Mood: most at once**: how many of the event's mood penalty a colonist can have at once, from anyone.
 - **Opinion: most per person**: how many of the event's opinion penalty a colonist can have about the same person.
 
-Each limit shows the game's own value beside it, and each row's tooltip lists the event's mood and opinion effects as the game defines them. Three presets set every limit:
+Each limit shows the game's own value beside it, and each row's tooltip lists the event's mood and opinion effects as the game defines them. A name or header too long for its space, as a translation might have, is cut short with "...", and its tooltip starts with it in full. Three presets set every limit:
 
 | Preset | Mood | Opinion |
 | --- | --- | --- |

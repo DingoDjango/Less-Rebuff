@@ -46,7 +46,12 @@ namespace LRTest
         private int tipsShown = -1;
         private string tipsDetail = "not drawn";
         private bool stateKept;
-        private string shotPath;
+        private string shotPath, longShotPath;
+        private string[] shotKeys, shotOriginals;
+        private float longHeight = -1f, longBaseHeight = -2f;
+        private bool longShortened, longRestored;
+        private int longTips = -1, longTexts = -1;
+        private string longDetail = "not drawn";
         private string stateDetail = "not drawn";
         private Pawn a, b, c, d;
 
@@ -113,17 +118,38 @@ namespace LRTest
                     case 2:
                         // A screenshot of the window for a person to look at, such as how buttons that can't change a
                         // limit look, which no check here can see. run.sh asks for it with -lrtestshots=<folder>.
+                        // A second one shows it with the texts made too long, as in LongTextChecks, for a few frames.
                         if (++frames == 20 && GenCommandLine.TryGetCommandLineArg("lrtestshots", out string shots))
                         {
                             shotPath = Path.Combine(shots, "settings-window.png");
+                            longShotPath = Path.Combine(shots, "settings-window-long-texts.png");
                             ScreenCapture.CaptureScreenshot(shotPath);
                             Log.Message(P + "screenshot of the settings window: " + shotPath);
+                        }
+                        else if (frames == 22 && longShotPath != null)
+                        {
+                            shotKeys = LongTextKeys();
+                            shotOriginals = MakeTextsLong(shotKeys);
+                        }
+                        else if (frames == 24 && longShotPath != null)
+                        {
+                            ScreenCapture.CaptureScreenshot(longShotPath);
+                            Log.Message(P + "screenshot of the settings window with texts too long for their space: " + longShotPath);
+                        }
+                        else if (frames == 26 && shotKeys != null)
+                        {
+                            RestoreTexts(shotKeys, shotOriginals);
                         }
                         if (frames < 30)
                         {
                             return;
                         }
                         Check(Find.WindowStack.IsOpen(dialog), "the settings window opened and stayed open for 30 frames");
+                        if (shotKeys != null)
+                        {
+                            Check(shotKeys.Select((k, i) => (string)k.Translate() == shotOriginals[i]).All(x => x),
+                                "after the second screenshot, the page's texts are the language's own again");
+                        }
                         dialog.Close(doCloseSound: false);
                         drawPending = true;
                         step = 3;
@@ -135,18 +161,23 @@ namespace LRTest
                         }
                         if (shotPath != null)
                         {
-                            Check(File.Exists(shotPath), "the screenshot of the settings window was saved", shotPath);
+                            Check(File.Exists(shotPath) && File.Exists(longShotPath), "both screenshots of the settings window were saved", shotPath + ", " + longShotPath);
                         }
                         Check(drawException == null, "the settings page draws without an exception", drawException);
                         Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",
                             "used " + drawnHeight + " of " + SettingsRect.height);
-                        Check(drawFitted, "every limit on the settings page fits its space");
+                        Check(drawFitted, "every one-line text on the settings page fits its space: preset names, column headers, event names and limits");
                         Check(belowOneShown && belowOneFitted, "with game limits below 1, the page shows \"" + SettingsWindow.LimitText(-1) + "\" and 0, and they fit",
                             "shown " + belowOneShown + ", fitted " + belowOneFitted);
                         Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws", nullStageDraw);
                         Check(tipsAwayBytes >= 0 && tipsAwayBytes < sixTipsBytes,
                             "with the mouse off the page, drawing it builds no tooltips: it allocates less than the six event tooltips do",
                             "drawing allocated " + tipsAwayBytes + " bytes, the six tooltips " + sixTipsBytes);
+                        Check(longBaseHeight > 0f && longHeight == longBaseHeight && longShortened,
+                            "with texts too long for their space, as a translation might have, the page keeps its height and shortens them",
+                            "height " + longHeight + " (" + longBaseHeight + " as usual), shortened " + longShortened);
+                        Check(longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
+                        Check(longRestored, "after that, the page's texts are the language's own again");
                         Check(stateKept, "drawn with another text alignment, colour and font, the page looks the same and puts them back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Length + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
@@ -227,6 +258,7 @@ namespace LRTest
 
                 TooltipChecks();
                 GuiStateChecks();
+                LongTextChecks();
             }
             catch (Exception e)
             {
@@ -262,8 +294,9 @@ namespace LRTest
                 sixTipsBytes = GC.GetAllocatedBytesForCurrentThread() - before;
                 Log.Message(P + "drawing the page with the mouse off it allocated " + tipsAwayBytes + " bytes; building the six event tooltips allocates " + sixTipsBytes);
 
+                // The page gives every tooltip as a string: a TipSignal made from a TaggedString has another ID.
                 int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId)
-                    .Append(new TipSignal("LessRebuff_Preset_Vanilla_Desc".Translate()).uniqueId).ToArray();
+                    .Append(new TipSignal("LessRebuff_Preset_Vanilla_Desc".Translate().Resolve()).uniqueId).ToArray();
                 IDictionary active = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 foreach (int id in ids)
                 {
@@ -304,6 +337,98 @@ namespace LRTest
                 Text.Anchor = anchor;
                 GUI.color = color;
                 Text.Font = font;
+            }
+        }
+
+        // Texts too long for their space, as a translation might have: the event names, the three column headers and the
+        // preset names, each made far wider than its space in the active language for two draws. The page must keep its
+        // height and shorten them, and each one's tooltip must start with the full text: shown with the game's debug view
+        // "draw tooltip edges", as in TooltipChecks. One limit is set to 3, which no preset sets, so "Current settings"
+        // says "Custom": a preset's long name there is a paragraph, which rightly grows. The language's own texts, the
+        // settings and the debug view are put back after.
+        private void LongTextChecks()
+        {
+            int[] moods = (int[])typeof(LessRebuffSettings).GetField("moodLimits", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Settings);
+            int[] savedMoods = (int[])moods.Clone();
+            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
+            string[] keys = LongTextKeys();
+            longTexts = keys.Length;
+            string[] originals = null;
+            Vector2 mouse = Event.current.mousePosition;
+            bool edges = DebugViewSettings.drawTooltipEdges;
+            try
+            {
+                Settings.SetMoodLimit(0, 3);
+                Event.current.mousePosition = new Vector2(-10000f, -10000f);
+                DebugViewSettings.drawTooltipEdges = false;
+                longBaseHeight = Settings.CurrentPreset() == null ? SettingsWindow.Draw(SettingsRect, Settings) : -3f;
+                originals = MakeTextsLong(keys);
+                longHeight = SettingsWindow.Draw(SettingsRect, Settings);
+                longShortened = !SettingsWindow.LastDrawFitted;
+
+                string Long(string key) => keyed[key].value;
+                string Desc(string key) => key.Translate().Resolve();
+                string[] tips = RomanceThoughts.All.Select(t => Long("LessRebuff_Event_" + t.key) + "\n\n" + SettingsWindow.EventTip(t))
+                    .Append(Long("LessRebuff_ColumnEvent"))
+                    .Append(Long("LessRebuff_ColumnMood") + "\n\n" + Desc("LessRebuff_ColumnMood_Desc"))
+                    .Append(Long("LessRebuff_ColumnOpinion") + "\n\n" + Desc("LessRebuff_ColumnOpinion_Desc"))
+                    .Concat(LessRebuffSettings.AllPresets.Select(preset => Long("LessRebuff_Preset_" + preset) + "\n\n" + Desc("LessRebuff_Preset_" + preset + "_Desc")))
+                    .ToArray();
+                int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId).ToArray();
+                IDictionary active = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                foreach (int id in ids)
+                {
+                    active.Remove(id);
+                }
+                DebugViewSettings.drawTooltipEdges = true;
+                SettingsWindow.Draw(SettingsRect, Settings);
+                bool[] shown = ids.Select(id => active.Contains(id)).ToArray();
+                longTips = shown.Count(x => x);
+                longDetail = "missing: " + string.Join(", ", keys.Where((k, i) => !shown[i]));
+            }
+            finally
+            {
+                if (originals != null)
+                {
+                    RestoreTexts(keys, originals);
+                }
+                Array.Copy(savedMoods, moods, moods.Length);
+                DebugViewSettings.drawTooltipEdges = edges;
+                Event.current.mousePosition = mouse;
+            }
+            longRestored = originals != null && keys.Select((k, i) => (string)k.Translate() == originals[i]).All(x => x);
+        }
+
+        // The keys of the page's one-line texts that the long-text checks and screenshot make too long.
+        private static string[] LongTextKeys() => RomanceThoughts.All.Select(t => "LessRebuff_Event_" + t.key)
+            .Concat(new[] { "LessRebuff_ColumnEvent", "LessRebuff_ColumnMood", "LessRebuff_ColumnOpinion" })
+            .Concat(LessRebuffSettings.AllPresets.Select(preset => "LessRebuff_Preset_" + preset)).ToArray();
+
+        // Repeats each text, in the active language, to at least 120 characters, far wider than its space on the page
+        // (the widest is 372 pixels). Counted in characters, as the screenshot step runs outside the GUI pass.
+        // Returns the language's own texts, for RestoreTexts.
+        private static string[] MakeTextsLong(string[] keys)
+        {
+            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
+            string[] originals = keys.Select(k => keyed[k].value).ToArray();
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string text = originals[i];
+                while (text.Length < 120)
+                {
+                    text += " " + originals[i];
+                }
+                keyed[keys[i]].value = text;
+            }
+            return originals;
+        }
+
+        private static void RestoreTexts(string[] keys, string[] originals)
+        {
+            Dictionary<string, LoadedLanguage.KeyedReplacement> keyed = LanguageDatabase.activeLanguage.keyedReplacements;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                keyed[keys[i]].value = originals[i];
             }
         }
 

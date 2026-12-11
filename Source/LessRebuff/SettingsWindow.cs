@@ -20,10 +20,17 @@ namespace LessRebuff
         private const float EventColumnShare = 0.44f;
 
         /// <summary>
-        /// Whether every limit and "(vanilla ...)" label fitted its space in the last <see cref="Draw"/>. A label that
-        /// doesn't fit, as a long translation might not, is cut short with "...". The in-game tests check this.
+        /// Whether every one-line text fitted its space in the last <see cref="Draw"/>: the preset names, the column
+        /// headers, the event names and the limits. One that doesn't, as a long translation might not, is cut short with
+        /// "...", and its tooltip starts with the full text. The in-game tests check this.
         /// </summary>
         public static bool LastDrawFitted { get; private set; }
+
+        /// <summary>
+        /// Texts already cut short, by text, width and font: the game's Truncate measures the text again for each
+        /// character it removes, and the page is drawn several times a frame.
+        /// </summary>
+        private static readonly Dictionary<(string, float, GameFont), string> shortened = new Dictionary<(string, float, GameFont), string>();
 
         /// <summary>A limit as the page shows it: the number, or "no limit" for a negative limit.</summary>
         public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString();
@@ -76,12 +83,16 @@ namespace LessRebuff
             {
                 Rect button = new Rect(presetRow.x + p * (buttonWidth + gap), presetRow.y, buttonWidth, presetRow.height);
                 string key = PresetKey(presets[p]);
-                if (Widgets.ButtonText(button, key.Translate()))
+                string name = key.Translate();
+                if (Widgets.ButtonText(button, Fitted(name, button.width - 12f, out bool fits)))
                 {
                     settings.ApplyPreset(presets[p]);
                     changed = true;
                 }
-                TooltipHandler.TipRegionByKey(button, key + "_Desc");
+                if (ShowsTip(button))
+                {
+                    TooltipHandler.TipRegion(button, WithFullText(name, fits, (key + "_Desc").Translate()));
+                }
             }
             LessRebuffSettings.Preset? current = settings.CurrentPreset();
             listing.Gap(4f);
@@ -91,12 +102,14 @@ namespace LessRebuff
             Rect header = listing.GetRect(RowHeight);
             Columns(header, out Rect eventColumn, out Rect moodColumn, out Rect opinionColumn);
             Text.Anchor = TextAnchor.MiddleLeft;
-            Widgets.Label(eventColumn, "LessRebuff_ColumnEvent".Translate());
-            Widgets.Label(moodColumn, "LessRebuff_ColumnMood".Translate());
-            Widgets.Label(opinionColumn, "LessRebuff_ColumnOpinion".Translate());
+            string eventHeader = "LessRebuff_ColumnEvent".Translate();
+            if (!FittedLabel(eventColumn, eventHeader))
+            {
+                TooltipHandler.TipRegion(eventColumn, eventHeader);
+            }
+            HeaderWithTip(moodColumn, "LessRebuff_ColumnMood");
+            HeaderWithTip(opinionColumn, "LessRebuff_ColumnOpinion");
             Text.Anchor = TextAnchor.UpperLeft;
-            TooltipHandler.TipRegionByKey(moodColumn, "LessRebuff_ColumnMood_Desc");
-            TooltipHandler.TipRegionByKey(opinionColumn, "LessRebuff_ColumnOpinion_Desc");
 
             // Room for the widest limit text, which is "no limit" in English.
             float numberWidth = Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f);
@@ -108,11 +121,12 @@ namespace LessRebuff
                 Widgets.DrawHighlightIfMouseover(row);
                 Columns(row, out eventColumn, out moodColumn, out opinionColumn);
                 Text.Anchor = TextAnchor.MiddleLeft;
-                Widgets.Label(eventColumn, ("LessRebuff_Event_" + t.key).Translate());
+                string eventName = ("LessRebuff_Event_" + t.key).Translate();
+                bool nameFits = FittedLabel(eventColumn, eventName);
                 Text.Anchor = TextAnchor.UpperLeft;
-                if (Mouse.IsOver(eventColumn) || DebugViewSettings.drawTooltipEdges)
+                if (ShowsTip(eventColumn))
                 {
-                    TooltipHandler.TipRegion(eventColumn, EventTip(t));
+                    TooltipHandler.TipRegion(eventColumn, WithFullText(eventName, nameFits, EventTip(t)));
                 }
                 if (LimitCell(moodColumn, numberWidth, t.moodDef != null, settings.MoodLimit(i), t.vanillaMoodLimit, out int mood))
                 {
@@ -160,7 +174,11 @@ namespace LessRebuff
             {
                 GUI.color = Color.gray;
                 Text.Anchor = TextAnchor.MiddleLeft;
-                Widgets.Label(cell, "LessRebuff_NotInGame".Translate());
+                string notInGame = "LessRebuff_NotInGame".Translate();
+                if (!FittedLabel(cell, notInGame))
+                {
+                    TooltipHandler.TipRegion(cell, notInGame);
+                }
                 Text.Anchor = TextAnchor.UpperLeft;
                 GUI.color = Color.white;
                 return false;
@@ -185,10 +203,18 @@ namespace LessRebuff
             }
 
             Text.Anchor = TextAnchor.MiddleCenter;
-            FittedLabel(number, LimitText(limit));
+            string limitText = LimitText(limit);
+            if (!FittedLabel(number, limitText))
+            {
+                TooltipHandler.TipRegion(number, limitText);
+            }
             Text.Anchor = TextAnchor.MiddleLeft;
             GUI.color = Color.gray;
-            FittedLabel(vanillaLabel, "LessRebuff_Vanilla".Translate(LimitText(vanilla)));
+            string vanillaText = "LessRebuff_Vanilla".Translate(LimitText(vanilla));
+            if (!FittedLabel(vanillaLabel, vanillaText))
+            {
+                TooltipHandler.TipRegion(vanillaLabel, vanillaText);
+            }
             GUI.color = Color.white;
             Text.Anchor = TextAnchor.UpperLeft;
             return newLimit != limit;
@@ -218,17 +244,62 @@ namespace LessRebuff
             return false;
         }
 
-        private static void FittedLabel(Rect rect, string text)
+        /// <summary>
+        /// The text, or if it is wider than <paramref name="width"/> in the current font, as a long translation might be,
+        /// the text cut short with "...". Then <see cref="LastDrawFitted"/> is false.
+        /// </summary>
+        private static string Fitted(string text, float width, out bool fits)
         {
-            if (Text.CalcSize(text).x <= rect.width)
+            fits = Text.CalcSize(text).x <= width;
+            if (fits)
             {
-                Widgets.Label(rect, text);
-                return;
+                return text;
             }
             LastDrawFitted = false;
-            Widgets.Label(rect, text.Truncate(rect.width));
-            TooltipHandler.TipRegion(rect, text);
+            (string, float, GameFont) key = (text, width, Text.Font);
+            if (!shortened.TryGetValue(key, out string result))
+            {
+                // Only a few texts are ever cut short, but a new language brings new ones.
+                if (shortened.Count >= 100)
+                {
+                    shortened.Clear();
+                }
+                result = text.Truncate(width);
+                shortened[key] = result;
+            }
+            return result;
         }
+
+        /// <summary>Draws a one-line text, cut short as <see cref="Fitted"/> does.</summary>
+        /// <returns>Whether it fitted, so a caller can put the full text in the tooltip if it didn't.</returns>
+        private static bool FittedLabel(Rect rect, string text)
+        {
+            Widgets.Label(rect, Fitted(text, rect.width, out bool fits));
+            return fits;
+        }
+
+        /// <summary>
+        /// A limit column's header, with a tooltip of its description, which starts with the full header if that was cut
+        /// short. It keeps 8 pixels from the next column, as the event names do, so a header cut short doesn't run into it.
+        /// </summary>
+        private static void HeaderWithTip(Rect rect, string key)
+        {
+            string header = key.Translate();
+            bool fits = FittedLabel(new Rect(rect.x, rect.y, rect.width - 8f, rect.height), header);
+            if (ShowsTip(rect))
+            {
+                TooltipHandler.TipRegion(rect, WithFullText(header, fits, (key + "_Desc").Translate()));
+            }
+        }
+
+        /// <summary>
+        /// Whether TooltipHandler.TipRegion would take a tooltip for the rect now, as TipRegionByKey checks: the page
+        /// builds a tooltip's text only then.
+        /// </summary>
+        private static bool ShowsTip(Rect rect) => Mouse.IsOver(rect) || DebugViewSettings.drawTooltipEdges;
+
+        /// <summary>A tooltip: the description, after the full text of its label and a blank line if that was cut short.</summary>
+        private static string WithFullText(string label, bool fits, string description) => fits ? description : label + "\n\n" + description;
 
         /// <summary>
         /// An event's tooltip: its description, a blank line, then its mood and opinion thoughts as the game defines them.
