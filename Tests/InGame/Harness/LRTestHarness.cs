@@ -147,7 +147,7 @@ namespace LRTest
                         Check(Find.WindowStack.IsOpen(dialog), "the settings window opened and stayed open for 30 frames");
                         if (shotKeys != null)
                         {
-                            Check(shotKeys.Select((k, i) => (string)k.Translate() == shotOriginals[i]).All(x => x),
+                            Check(shotKeys.Select((k, i) => k.Translate() == shotOriginals[i]).All(x => x),
                                 "after the second screenshot, the page's texts are the language's own again");
                         }
                         dialog.Close(doCloseSound: false);
@@ -297,16 +297,16 @@ namespace LRTest
                 // The page gives every tooltip as a string: a TipSignal made from a TaggedString has another ID.
                 int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId)
                     .Append(new TipSignal("LessRebuff_Preset_Vanilla_Desc".Translate().Resolve()).uniqueId).ToArray();
-                IDictionary active = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                IDictionary activeTips = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 foreach (int id in ids)
                 {
-                    active.Remove(id);
+                    activeTips.Remove(id);
                 }
                 DebugViewSettings.drawTooltipEdges = true;
                 SettingsWindow.Draw(SettingsRect, Settings);
-                bool[] shown = ids.Select(id => active.Contains(id)).ToArray();
+                bool[] shown = ids.Select(id => activeTips.Contains(id)).ToArray();
                 tipsShown = shown.Count(x => x);
-                tipsDetail = "missing: " + string.Join(", ", RomanceThoughts.All.Select(rt => rt.key).Append("the Vanilla preset").Where((name, i) => !shown[i]));
+                tipsDetail = "missing: " + string.Join(", ", RomanceThoughts.All.Select(rt => rt.key).Append("the Vanilla preset").Where((_, i) => !shown[i]));
             }
             finally
             {
@@ -375,16 +375,16 @@ namespace LRTest
                     .Concat(LessRebuffSettings.AllPresets.Select(preset => Long("LessRebuff_Preset_" + preset) + "\n\n" + Desc("LessRebuff_Preset_" + preset + "_Desc")))
                     .ToArray();
                 int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId).ToArray();
-                IDictionary active = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                IDictionary activeTips = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 foreach (int id in ids)
                 {
-                    active.Remove(id);
+                    activeTips.Remove(id);
                 }
                 DebugViewSettings.drawTooltipEdges = true;
                 SettingsWindow.Draw(SettingsRect, Settings);
-                bool[] shown = ids.Select(id => active.Contains(id)).ToArray();
+                bool[] shown = ids.Select(id => activeTips.Contains(id)).ToArray();
                 longTips = shown.Count(x => x);
-                longDetail = "missing: " + string.Join(", ", keys.Where((k, i) => !shown[i]));
+                longDetail = "missing: " + string.Join(", ", keys.Where((_, i) => !shown[i]));
             }
             finally
             {
@@ -396,7 +396,7 @@ namespace LRTest
                 DebugViewSettings.drawTooltipEdges = edges;
                 Event.current.mousePosition = mouse;
             }
-            longRestored = originals != null && keys.Select((k, i) => (string)k.Translate() == originals[i]).All(x => x);
+            longRestored = originals != null && keys.Select((k, i) => k.Translate() == originals[i]).All(x => x);
         }
 
         // The keys of the page's one-line texts that the long-text checks and screenshot make too long.
@@ -492,7 +492,7 @@ namespace LRTest
             {
                 "Intro", "Current", "Custom", "ColumnEvent", "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc",
                 "Vanilla", "NoLimit", "NotInGame", "MoodTip", "OpinionTip", "Footnote",
-                "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc",
+                "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc"
             }.Concat(RomanceThoughts.All.SelectMany(t => new[] { "Event_" + t.key, "Event_" + t.key + "_Desc" })).Select(k => "LessRebuff_" + k).ToArray();
             string[] missing = keys.Where(k => !k.CanTranslate()).ToArray();
             Check(missing.Length == 0, "all " + keys.Length + " translation keys exist", string.Join(", ", missing));
@@ -505,7 +505,7 @@ namespace LRTest
             // Defaults: Less Rebuff's original behaviour.
             CheckLimits("defaults applied at startup", new[] { 1, 1, 1, 1, 1, 1 }, VanillaOpinion);
             Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff, "the defaults are the Less Rebuff preset");
-            Check(LessRebuffSettings.AllPresets.OrderBy(x => x).SequenceEqual(Enum.GetValues(typeof(LessRebuffSettings.Preset)).Cast<LessRebuffSettings.Preset>().OrderBy(x => x)),
+            Check(LessRebuffSettings.AllPresets.OrderBy(x => x).SequenceEqual(Enum.GetValues<LessRebuffSettings.Preset>().OrderBy(x => x)),
                 "the list of presets the page shows has every preset once", string.Join(", ", LessRebuffSettings.AllPresets));
             for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
@@ -678,7 +678,7 @@ namespace LRTest
             {
                 (LessRebuffSettings.Preset.Vanilla, newMood, newOpinion),
                 (LessRebuffSettings.Preset.LessRebuff, 1, newOpinion),
-                (LessRebuffSettings.Preset.LessRebuffOpinion, 1, 1),
+                (LessRebuffSettings.Preset.LessRebuffOpinion, 1, 1)
             };
             foreach ((LessRebuffSettings.Preset preset, int mood, int opinion) in expected)
             {
@@ -763,7 +763,7 @@ namespace LRTest
                 new[] { 5, 1, 1, 2 }, new[] { 5, 5, 4, 6 }, new[] { 5, 10, 9, 10 },
                 new[] { 12, 10, 9, 11 }, new[] { 12, 12, 11, 12 },
                 new[] { -1, -1, 10, -1 }, new[] { -1, 10, 9, -1 }, new[] { -1, 1, 1, 2 },
-                new[] { 0, 0, 0, 1 }, new[] { 0, 1, 0, 2 }, new[] { 0, 10, 9, 10 },
+                new[] { 0, 0, 0, 1 }, new[] { 0, 1, 0, 2 }, new[] { 0, 10, 9, 10 }
             };
             string wrong = string.Join("; ", cases
                 .Where(x => LessRebuffSettings.StepLimit(x[1], x[0], -1) != x[2] || LessRebuffSettings.StepLimit(x[1], x[0], 1) != x[3])
@@ -843,7 +843,7 @@ namespace LRTest
         private void LanguageChecks()
         {
             Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
-            Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((t, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
+            Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((_, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
                 "the change of language made the game load new thoughts");
             string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.MoodDef != LiveMood(i) || t.OpinionDef != LiveOpinion(i)).Select(t => t.key));
             Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change", "still the old ones: " + stale);
@@ -867,8 +867,8 @@ namespace LRTest
 
         private void CheckLimits(string what, int[] mood, int[] opinion)
         {
-            int[] gotMood = RomanceThoughts.All.Select((t, i) => LiveMood(i).stackLimit).ToArray();
-            int[] gotOpinion = RomanceThoughts.All.Select((t, i) => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
+            int[] gotMood = RomanceThoughts.All.Select((_, i) => LiveMood(i).stackLimit).ToArray();
+            int[] gotOpinion = RomanceThoughts.All.Select((_, i) => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
             Check(gotMood.SequenceEqual(mood) && gotOpinion.SequenceEqual(opinion), what + ": the thoughts' limits",
                 "mood [" + string.Join(",", gotMood) + "], opinion [" + string.Join(",", gotOpinion) + "]");
         }
@@ -1017,7 +1017,7 @@ namespace LRTest
     public static class LRLanguageSwitch
     {
         /// <summary>The mood thoughts the game loaded at startup, indexed like RomanceThoughts.All.</summary>
-        public static ThoughtDef[] DefsBefore { get; private set; }
+        public static ThoughtDef[] DefsBefore { get; }
 
         /// <summary>Whether the game in progress was started after the change of language.</summary>
         public static bool Switched { get; private set; }
@@ -1043,7 +1043,7 @@ namespace LRTest
             }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
         }
 
-        private static System.Collections.IEnumerable Wait(float seconds)
+        private static IEnumerable Wait(float seconds)
         {
             float until = Time.realtimeSinceStartup + seconds;
             while (Time.realtimeSinceStartup < until)
@@ -1059,6 +1059,6 @@ namespace LRTest
         /// Whether a tooltip line quotes the label. Case is ignored: the game capitalizes the start of each sentence
         /// when it fills in a translated line, which a quoted label is.
         /// </summary>
-        public static bool Quotes(this string line, string label) => line.IndexOf("\"" + label + "\"", StringComparison.OrdinalIgnoreCase) >= 0;
+        public static bool Quotes(this string line, string label) => line.Contains("\"" + label + "\"", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -59,7 +59,7 @@ namespace LessRebuff
             new RomanceThought("BrokeUp", "BrokeUpWithMeMood", "BrokeUpWithMe"),
             new RomanceThought("CheatedOn", "CheatedOnMeMood", "CheatedOnMe"),
             new RomanceThought("Divorced", "DivorcedMeMood", "DivorcedMe"),
-            new RomanceThought("ProposalRejected", "RejectedMyProposalMood", "RejectedMyProposal"),
+            new RomanceThought("ProposalRejected", "RejectedMyProposalMood", "RejectedMyProposal")
         };
 
         private static bool defsFound;

@@ -27,7 +27,7 @@ namespace LessRebuff
             LessRebuff,
 
             /// <summary>Neither mood nor opinion penalties stack.</summary>
-            LessRebuffOpinion,
+            LessRebuffOpinion
         }
 
         /// <summary>Every preset, in the order the settings page shows them.</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using RimWorld;
@@ -33,7 +34,7 @@ namespace LessRebuff
         private static readonly Dictionary<(string, float, GameFont), string> shortened = new Dictionary<(string, float, GameFont), string>();
 
         /// <summary>A limit as the page shows it: the number, or "no limit" for a negative limit.</summary>
-        public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString();
+        public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString(CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, colour and font.
@@ -309,17 +310,18 @@ namespace LessRebuff
         {
             StringBuilder tip = new StringBuilder(("LessRebuff_Event_" + t.key + "_Desc").Translate());
             string separator = "\n\n";
+            // RimWorld runs in en-US, which writes these numbers as the invariant culture does.
             ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), mood.baseMoodEffect.ToString("0.#"), t.MoodDef.durationDays.ToString("0.#")));
+                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), mood.baseMoodEffect.ToString("0.#", CultureInfo.InvariantCulture), t.MoodDef.durationDays.ToString("0.#", CultureInfo.InvariantCulture)));
                 separator = "\n";
             }
             ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
                 // The Social tab shows a stage's `labelSocial` when it has one.
-                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#"), t.OpinionDef.durationDays.ToString("0.#")));
+                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#", CultureInfo.InvariantCulture), t.OpinionDef.durationDays.ToString("0.#", CultureInfo.InvariantCulture)));
             }
             return tip.ToString();
         }

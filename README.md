@@ -78,6 +78,17 @@ With no arguments, `.vale/lint.py` checks every Markdown, XML and C# file in the
 
 Vale's settings are in `.vale.ini`, based on those of [`rimworld-same-room-lovin`](https://github.com/githubcreaker/rimworld-same-room-lovin). They use Vale's built-in rules and one of this repository's own, in `.vale/styles/LessRebuff`: quotes are straight. Nothing is downloaded, so don't run `vale sync`. Add words Vale doesn't know to `.vale/styles/config/vocabularies/LessRebuff/accept.txt`, one per line. Vale then also holds the text to the case written there, so `GitHub` in that list flags `github` in the docs. Mark code names as code instead: backticks in Markdown and `//` comments, `<c>` in `///` doc comments.
 
+## Checking the code
+
+`.editorconfig` sets Rider's C# inspections as in [`rimworld-same-room-lovin`](https://github.com/githubcreaker/rimworld-same-room-lovin): the naming rules are off, as RimWorld's public fields are lowerCamelCase and the test harness's types start with `LR`, and so are suggestions that only change the code's style. Rider's allocation hints stay on. With these settings, Rider shows three findings, all in the test harness and on purpose: two exact comparisons of heights from the same computation, and the `Game` parameter that RimWorld's `GameComponent` constructor needs.
+
+The same file turns off the .NET SDK analyzers' rules that clash with RimWorld's conventions, such as the one against public fields. A build with the recommended set then reports nothing, for the mod and for the harness; the mod's DLL comes out the same:
+
+```bash
+dotnet build Source/LessRebuff -c Release --no-incremental -p:AnalysisLevel=latest-recommended
+dotnet build Tests/InGame/Harness -c Release --no-incremental -p:AnalysisLevel=latest-recommended
+```
+
 ## Credits
 
 - Original mod by KapTaiN_KaVerN and Dingo: <https://github.com/DingoDjango/Less-Rebuff>
