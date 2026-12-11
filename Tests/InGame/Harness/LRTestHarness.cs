@@ -45,6 +45,8 @@ namespace LRTest
         private long tipsAwayBytes = -1, sixTipsBytes = -1;
         private int tipsShown = -1;
         private string tipsDetail = "not drawn";
+        private bool stateKept;
+        private string stateDetail = "not drawn";
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -128,6 +130,7 @@ namespace LRTest
                         Check(tipsAwayBytes >= 0 && tipsAwayBytes < sixTipsBytes,
                             "with the mouse off the page, drawing it builds no tooltips: it allocates less than the six event tooltips do",
                             "drawing allocated " + tipsAwayBytes + " bytes, the six tooltips " + sixTipsBytes);
+                        Check(stateKept, "drawn with another text alignment, colour and font, the page looks the same and puts them back", stateDetail);
                         Check(tipsShown == RomanceThoughts.All.Length + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.vanillaMoodLimit == VanillaMood[Rebuffed] && first.vanillaOpinionLimit == VanillaOpinion[Rebuffed]
@@ -206,6 +209,7 @@ namespace LRTest
                 }
 
                 TooltipChecks();
+                GuiStateChecks();
             }
             catch (Exception e)
             {
@@ -258,6 +262,31 @@ namespace LRTest
             {
                 DebugViewSettings.drawTooltipEdges = edges;
                 Event.current.mousePosition = mouse;
+            }
+        }
+
+        // The page is drawn with the caller's text alignment, colour and font set to others than the game's defaults: it
+        // must look the same, so take the same height, and put all three back as they were. The real ones are put back after.
+        private void GuiStateChecks()
+        {
+            TextAnchor anchor = Text.Anchor;
+            Color color = GUI.color;
+            GameFont font = Text.Font;
+            try
+            {
+                Color tint = new Color(1f, 0.5f, 0.5f, 0.5f);
+                Text.Anchor = TextAnchor.LowerRight;
+                GUI.color = tint;
+                Text.Font = GameFont.Tiny;
+                float height = SettingsWindow.Draw(SettingsRect, Settings);
+                stateKept = height == drawnHeight && Text.Anchor == TextAnchor.LowerRight && GUI.color == tint && Text.Font == GameFont.Tiny;
+                stateDetail = "height " + height + " (" + drawnHeight + " as usual), then " + Text.Anchor + ", " + GUI.color + ", " + Text.Font;
+            }
+            finally
+            {
+                Text.Anchor = anchor;
+                GUI.color = color;
+                Text.Font = font;
             }
         }
 

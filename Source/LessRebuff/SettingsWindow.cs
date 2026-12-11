@@ -28,9 +28,34 @@ namespace LessRebuff
         /// <summary>A limit as the page shows it: the number, or "no limit" for a negative limit.</summary>
         public static string LimitText(int limit) => limit < 0 ? "LessRebuff_NoLimit".Translate().ToString() : limit.ToString();
 
-        /// <summary>Draws the page in <paramref name="inRect"/>.</summary>
+        /// <summary>
+        /// Draws the page in <paramref name="inRect"/>, then puts back the caller's text alignment, colour and font.
+        /// </summary>
         /// <returns>The height the page used, which the in-game tests compare with the window's.</returns>
         public static float Draw(Rect inRect, LessRebuffSettings settings)
+        {
+            // The page draws from the game's defaults, and it and the game's widgets set the text alignment, colour and
+            // font as they go. The caller's are put back after, also if anything throws: the game's window catches the
+            // exception, but would leave them for everything it draws next.
+            TextAnchor anchor = Text.Anchor;
+            Color color = GUI.color;
+            GameFont font = Text.Font;
+            try
+            {
+                Text.Anchor = TextAnchor.UpperLeft;
+                GUI.color = Color.white;
+                Text.Font = GameFont.Small;
+                return DrawPage(inRect, settings);
+            }
+            finally
+            {
+                Text.Anchor = anchor;
+                GUI.color = color;
+                Text.Font = font;
+            }
+        }
+
+        private static float DrawPage(Rect inRect, LessRebuffSettings settings)
         {
             RomanceThoughts.FindDefs();
             LastDrawFitted = true;
