@@ -51,13 +51,15 @@ dotnet build Source/LessRebuff -c Release
 
 On macOS the project finds RimWorld in Steam's default place. Elsewhere, pass the folder that holds those DLLs with `-p:RimWorldManagedDir="/path/to/folder"`.
 
+Only a Release build writes the mod's DLL. Any other build, such as a plain `dotnet build` or Rider's Build (Debug by default), goes to `Source/LessRebuff/bin/Debug/` and leaves the committed DLL alone.
+
 To also copy the mod into RimWorld's `Mods` folder (as `Mods/LessRebuff-Configurable`), ready to try or to upload to the Steam Workshop:
 
 ```bash
 dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
 ```
 
-The copy mirrors the `Less Rebuff` folder, so it holds only the mod's files. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
+The copy mirrors the `Less Rebuff` folder, so it holds only the mod's files, and it needs `-c Release`: a deploy with any other build stops with an error. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
 
 ## Tests
 

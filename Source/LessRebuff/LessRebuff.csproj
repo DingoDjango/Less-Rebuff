@@ -19,11 +19,18 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
 
-    <!-- RimWorld loads every DLL in Assemblies/, so write only the mod's own DLL there. -->
-    <OutputPath>../../Less Rebuff/1.7/Assemblies/</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+  </PropertyGroup>
+
+  <!--
+    Only a Release build writes the mod's DLL, which is committed; RimWorld loads every DLL in Assemblies/, so only the
+    mod's own goes there. Any other build, such as a plain `dotnet build` or Rider's Build (Debug by default), goes to
+    bin/Debug/ here and leaves the mod's DLL alone.
+  -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <OutputPath>../../Less Rebuff/1.7/Assemblies/</OutputPath>
   </PropertyGroup>
 
   <!--
@@ -85,6 +92,8 @@
       <_LrIdThere>$(_LrModDir)About/PublishedFileId.txt</_LrIdThere>
       <_LrCopyIdBack Condition="Exists('$(_LrIdThere)') And !Exists('$(_LrIdHere)')">true</_LrCopyIdBack>
     </PropertyGroup>
+    <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
+    <Error Condition="'$(Configuration)' != 'Release'" Text="Deploy a Release build, whose DLL is the one in the mod folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true" />
     <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the folder: dotnet build -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
 
     <!-- The Workshop ID that RimWorld wrote after the first upload. -->
