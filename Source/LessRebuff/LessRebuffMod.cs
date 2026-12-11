@@ -25,13 +25,21 @@ namespace LessRebuff
         }
     }
 
-    /// <summary>Applies the settings once the game has loaded its defs.</summary>
-    [StaticConstructorOnStartup]
-    internal static class LessRebuffStartup
+    /// <summary>
+    /// The mod's one def, in 1.7/Defs/LessRebuff.xml. It holds nothing: it is there because the game resolves every def
+    /// each time it loads them. That is at startup, and again when the player changes language in the options, or uses
+    /// dev mode's hot reload: both clear every def and load new ones, these thoughts included, without restarting, and
+    /// the game doesn't run startup code (<see cref="StaticConstructorOnStartup"/>) a second time. So this is where the
+    /// mod applies its limits, without needing Harmony.
+    /// </summary>
+    public class LessRebuffDef : Def
     {
-        static LessRebuffStartup()
+        public override void ResolveReferences()
         {
-            RomanceThoughts.Apply(LessRebuffMod.Settings);
+            base.ResolveReferences();
+            // The game runs these once it has finished loading. Queued from there, the second runs after the rest, every
+            // mod's startup code included, so these limits are applied last.
+            LongEventHandler.ExecuteWhenFinished(() => LongEventHandler.ExecuteWhenFinished(RomanceThoughts.OnDefsLoaded));
         }
     }
 }

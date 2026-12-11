@@ -17,8 +17,8 @@ HARNESS_COPY="$MODS/LRTest_Harness"
 BACKUP="$WORK/log-backup"
 PARKED="$WORK/parked-mods"
 RESULTS="$WORK/results"
-# reload checks the settings file that main leaves, so main runs first.
-SCENARIOS=(main reload)
+# reload and language check the settings file that main leaves, so main runs first.
+SCENARIOS=(main reload language)
 
 die() {
   echo "run.sh: $*" >&2
@@ -157,9 +157,15 @@ for scenario in "${SCENARIOS[@]}"; do
   echo
   echo "== $scenario"
   write_prefs
+  # -quicktest starts a game as soon as the game has loaded. language starts without it, at the main menu, where the
+  # harness changes the language before it starts the game.
+  start_arg=(-quicktest)
+  if [ "$scenario" = language ]; then
+    start_arg=()
+  fi
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog.
-  timeout -k 10 "$TIMEOUT" "$GAME" -quicktest -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
+  timeout -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
     -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?

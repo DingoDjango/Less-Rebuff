@@ -61,12 +61,13 @@ namespace LessRebuff
         private static bool defsFound;
 
         /// <summary>
-        /// Finds the thoughts and records their limits as the game loaded them, before this mod changes them. Runs once,
-        /// and only once the game has loaded its defs (it is first called from <see cref="LessRebuffStartup"/>).
+        /// Finds the thoughts and records their limits as the game loaded them, before this mod changes them. Does nothing
+        /// until the game has finished loading its defs, so a call made earlier can't leave the mod without them; then
+        /// runs once per load (see <see cref="OnDefsLoaded"/>).
         /// </summary>
         public static void FindDefs()
         {
-            if (defsFound)
+            if (defsFound || !PlayDataLoader.Loaded)
             {
                 return;
             }
@@ -92,6 +93,21 @@ namespace LessRebuff
                     Log.Warning("[Less Rebuff] The game has no thought " + t.opinionDefName + ", so its opinion setting does nothing.");
                 }
             }
+        }
+
+        /// <summary>
+        /// Called by <see cref="LessRebuffDef"/> each time the game has loaded its defs: at startup, and after a change of
+        /// language or a hot reload, which replace every thought. Finds the new ones and gives them the settings' limits.
+        /// </summary>
+        internal static void OnDefsLoaded()
+        {
+            defsFound = false;
+            if (LessRebuffMod.Settings == null)
+            {
+                Log.Error("[Less Rebuff] The mod's settings weren't loaded, so the game's own limits are left as they are.");
+                return;
+            }
+            Apply(LessRebuffMod.Settings);
         }
 
         /// <summary>Sets every thought's limit from the settings.</summary>

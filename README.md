@@ -34,7 +34,7 @@ Changes apply at once, in a game in progress too. Lowering a limit doesn't take 
 
 ## How it works
 
-The mod changes two fields of the game's thoughts once the game has loaded them, and again whenever the settings change:
+The mod changes two fields of the game's thoughts each time the game has loaded them, and again whenever the settings change. The game loads them at startup, and again when you change language in the options, which replaces every thought without restarting; the mod finds the new ones then, through a def of its own (`1.7/Defs/LessRebuff.xml`) that the game calls on every load, so it needs no Harmony:
 
 - A mood thought's `stackLimit` caps how many of it a colonist can have at once. Past the limit, the oldest goes.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.

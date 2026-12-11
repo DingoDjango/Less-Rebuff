@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Defs>
+  <!-- Holds nothing. The game calls it each time it loads its defs, at startup and after a change of language, which is
+       when Less Rebuff gives the romance thoughts its limits (see LessRebuffDef in Source/LessRebuff/LessRebuffMod.cs). -->
+  <LessRebuff.LessRebuffDef>
+    <defName>LessRebuff</defName>
+  </LessRebuff.LessRebuffDef>
+</Defs>

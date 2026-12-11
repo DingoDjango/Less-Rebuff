@@ -10,8 +10,10 @@ using Verse;
 namespace LRTest
 {
     /// <summary>
-    /// In-game tests for Less Rebuff. Inert unless the game is started with -lrtest=main or -lrtest=reload.
+    /// In-game tests for Less Rebuff. Inert unless the game is started with -lrtest=main, reload or language.
     /// main starts with no settings file and leaves one for reload, which checks that the game applied it at startup.
+    /// language checks the same after a change of language, which makes the game load all its defs again (see
+    /// <see cref="LRLanguageSwitch"/>).
     /// Each check is logged as "[LRTEST] PASS ..." or, as a warning, "[LRTEST] FAIL ...", then one "[LRTEST] RESULT"
     /// line, and the game quits. Started with -Headless, the game draws no UI, so main skips the settings window checks.
     /// </summary>
@@ -44,7 +46,7 @@ namespace LRTest
 
         public LRTestComponent(Game game)
         {
-            active = GenCommandLine.TryGetCommandLineArg("lrtest", out scenario) && (scenario == "main" || scenario == "reload");
+            active = GenCommandLine.TryGetCommandLineArg("lrtest", out scenario) && (scenario == "main" || scenario == "reload" || scenario == "language");
             headless = GenCommandLine.CommandLineArgPassed("headless");
         }
 
@@ -82,6 +84,10 @@ namespace LRTest
                         }
                         else
                         {
+                            if (scenario == "language")
+                            {
+                                LanguageChecks();
+                            }
                             ReloadChecks();
                             step = 9;
                         }
@@ -208,7 +214,7 @@ namespace LRTest
             Log.Message(P + "mod root=" + mod.RootDir + " folders=" + string.Join(" | ", mod.foldersToLoadDescendingOrder)
                 + " assemblies=" + string.Join(", ", mod.assemblies.loadedAssemblies.Select(x => x.GetName().Name + " " + x.ManifestModule.ModuleVersionId)));
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "LessRebuff"), "the game loaded LessRebuff.dll");
-            Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup");
+            Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup, though the harness asked for the thoughts before the game loaded them");
 
             // The game's own limits below are listed per thought, so a thought added to the mod needs its limits here.
             if (!Check(VanillaMood.Length == RomanceThoughts.All.Length && VanillaOpinion.Length == RomanceThoughts.All.Length,
@@ -583,6 +589,25 @@ namespace LRTest
             File.WriteAllText(path, xml);
         }
 
+        // The thoughts the game uses now, looked up by name: after a change of language they aren't the ones it loaded at
+        // startup, which the mod may still hold.
+        private static ThoughtDef LiveMood(int i) => DefDatabase<ThoughtDef>.GetNamed(RomanceThoughts.All[i].moodDefName);
+        private static ThoughtDef LiveOpinion(int i) => DefDatabase<ThoughtDef>.GetNamed(RomanceThoughts.All[i].opinionDefName);
+
+        // After reload, from the main menu: the language was changed, so the game loaded new thoughts. The mod must use
+        // those, and have given them the settings' limits; ReloadChecks follows.
+        private void LanguageChecks()
+        {
+            Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
+            Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((t, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
+                "the change of language made the game load new thoughts");
+            string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.moodDef != LiveMood(i) || t.opinionDef != LiveOpinion(i)).Select(t => t.key));
+            Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change", "still the old ones: " + stale);
+            Check(RomanceThoughts.All.Select((t, i) => t.vanillaMoodLimit == VanillaMood[i] && t.vanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
+                "the game's own limits are recorded again from the new thoughts, not from the ones the mod changed",
+                string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.vanillaMoodLimit + "/" + t.vanillaOpinionLimit)));
+        }
+
         // After main: the game applied the saved settings at startup.
         private void ReloadChecks()
         {
@@ -590,16 +615,16 @@ namespace LRTest
             CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 1, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
             Check(Settings.CurrentPreset() == null, "the saved settings match no preset");
             ClearAll();
-            Gain(RomanceThoughts.All[BrokeUp].moodDef, b, c, d);
-            Check(Memories(a, RomanceThoughts.All[BrokeUp].moodDef).Count == 3, "three break-ups stack, as saved");
+            Gain(LiveMood(BrokeUp), b, c, d);
+            Check(Memories(a, LiveMood(BrokeUp)).Count == 3, "three break-ups stack, as saved");
             OpinionStacking("as saved", Rebuffed, 3, 2);
             ClearAll();
         }
 
         private void CheckLimits(string what, int[] mood, int[] opinion)
         {
-            int[] gotMood = RomanceThoughts.All.Select(t => t.moodDef.stackLimit).ToArray();
-            int[] gotOpinion = RomanceThoughts.All.Select(t => t.opinionDef.stackLimitForSameOtherPawn).ToArray();
+            int[] gotMood = RomanceThoughts.All.Select((t, i) => LiveMood(i).stackLimit).ToArray();
+            int[] gotOpinion = RomanceThoughts.All.Select((t, i) => LiveOpinion(i).stackLimitForSameOtherPawn).ToArray();
             Check(gotMood.SequenceEqual(mood) && gotOpinion.SequenceEqual(opinion), what + ": the thoughts' limits",
                 "mood [" + string.Join(",", gotMood) + "], opinion [" + string.Join(",", gotOpinion) + "]");
         }
@@ -608,7 +633,7 @@ namespace LRTest
         // opinion they add up to should follow the game's stacking.
         private void OpinionStacking(string when, int index, int times, int expected)
         {
-            ThoughtDef def = RomanceThoughts.All[index].opinionDef;
+            ThoughtDef def = LiveOpinion(index);
             ClearAll();
             Gain(def, b);
             float one = ((ISocialThought)Memories(a, def, b)[0]).OpinionOffset();
@@ -719,6 +744,68 @@ namespace LRTest
                 + " errors=" + errors + (abortReason == null ? "" : " aborted: " + abortReason));
             step = 10;
             frames = 0;
+        }
+    }
+
+    /// <summary>
+    /// An early caller, as another mod could be: it asks Less Rebuff for the thoughts while the game creates mods, before
+    /// it has loaded any defs. The startup checks then find the thoughts and no warnings from Less Rebuff.
+    /// </summary>
+    public class LRTestMod : Mod
+    {
+        public LRTestMod(ModContentPack content) : base(content)
+        {
+            if (GenCommandLine.TryGetCommandLineArg("lrtest", out _))
+            {
+                Log.Message("[LRTEST] asking Less Rebuff for the thoughts before the game has loaded its defs");
+                RomanceThoughts.FindDefs();
+            }
+        }
+    }
+
+    /// <summary>
+    /// For -lrtest=language, which starts the game without -quicktest, so it stops at the main menu. As the game finishes
+    /// loading, this changes the language to the one in use, as choosing it in the options would: the game clears all its
+    /// defs and loads them again, without restarting. A few seconds later it starts a quick test game, where
+    /// LRTestComponent checks.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    public static class LRLanguageSwitch
+    {
+        /// <summary>The mood thoughts the game loaded at startup, indexed like RomanceThoughts.All.</summary>
+        public static ThoughtDef[] DefsBefore { get; private set; }
+
+        /// <summary>Whether the game in progress was started after the change of language.</summary>
+        public static bool Switched { get; private set; }
+
+        static LRLanguageSwitch()
+        {
+            if (!GenCommandLine.TryGetCommandLineArg("lrtest", out string scenario) || scenario != "language")
+            {
+                return;
+            }
+            DefsBefore = RomanceThoughts.All.Select(t => DefDatabase<ThoughtDef>.GetNamed(t.moodDefName)).ToArray();
+            Log.Message("[LRTEST] changing the language to " + LanguageDatabase.activeLanguage.folderName + " again, which reloads the game's defs");
+            // Queues the reload. The game runs events in order, so the ones below wait, then start the game.
+            LanguageDatabase.SelectLanguage(LanguageDatabase.activeLanguage);
+            // Starting the game the moment the reload ended once stopped RimWorld 1.7's engine with a fatal error ("stalled
+            // cross-thread pipe"). A player can't start one that quickly, and a few seconds at the menu avoided it.
+            LongEventHandler.QueueLongEvent(Wait(5f), "LoadingLongEvent");
+            LongEventHandler.QueueLongEvent(() =>
+            {
+                Switched = true;
+                Root_Play.SetupForQuickTestPlay();
+                PageUtility.InitGameStart();
+            }, "GeneratingMap", doAsynchronously: true, GameAndMapInitExceptionHandlers.ErrorWhileGeneratingMap);
+        }
+
+        private static System.Collections.IEnumerable Wait(float seconds)
+        {
+            float until = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < until)
+            {
+                yield return null;
+            }
         }
     }
 
