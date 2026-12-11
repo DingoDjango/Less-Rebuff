@@ -30,7 +30,8 @@ namespace LessRebuff
         }
 
         // Indexed like RomanceThoughts.All. The defaults are the LessRebuff preset, so a player updating from the original
-        // mod sees no change. A limit equal to the game's own is kept as Vanilla.
+        // mod sees no change. Vanilla follows the game's own limit; a limit set to the game's own value with the page's
+        // buttons is kept as Vanilla too. A preset keeps its own values (see ApplyPreset).
         private readonly int[] moodLimits = { 1, 1, 1, 1, 1, 1 };
         private readonly int[] opinionLimits = { Vanilla, Vanilla, Vanilla, Vanilla, Vanilla, Vanilla };
 
@@ -51,26 +52,34 @@ namespace LessRebuff
             return opinionLimits[i] == Vanilla ? RomanceThoughts.All[i].vanillaOpinionLimit : opinionLimits[i];
         }
 
+        /// <summary>
+        /// Sets the mood limit for <see cref="RomanceThoughts.All"/>[i] and stores it as loading the settings would:
+        /// <see cref="Vanilla"/> (-1, not "no limit") or the game's own value follows the game, 1 and up is kept, and
+        /// anything else below 1 becomes 1.
+        /// </summary>
         public void SetMoodLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            moodLimits[i] = limit == RomanceThoughts.All[i].vanillaMoodLimit ? Vanilla : limit;
+            moodLimits[i] = limit == RomanceThoughts.All[i].vanillaMoodLimit ? Vanilla : Sanitized(limit);
         }
 
+        /// <summary>Sets the per-person opinion limit for <see cref="RomanceThoughts.All"/>[i], as <see cref="SetMoodLimit"/> does.</summary>
         public void SetOpinionLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            opinionLimits[i] = limit == RomanceThoughts.All[i].vanillaOpinionLimit ? Vanilla : limit;
+            opinionLimits[i] = limit == RomanceThoughts.All[i].vanillaOpinionLimit ? Vanilla : Sanitized(limit);
         }
 
+        /// <summary>
+        /// Sets every limit to the preset's. Vanilla, and Less Rebuff's opinion limits, follow the game; every 1 is kept
+        /// as 1, even where the game's own limit is 1 now, so a later game version or another mod can't change it.
+        /// </summary>
         public void ApplyPreset(Preset preset)
         {
-            RomanceThoughts.FindDefs();
             for (int i = 0; i < RomanceThoughts.All.Length; i++)
             {
-                RomanceThought t = RomanceThoughts.All[i];
-                SetMoodLimit(i, preset == Preset.Vanilla ? t.vanillaMoodLimit : 1);
-                SetOpinionLimit(i, preset == Preset.LessRebuffOpinion ? 1 : t.vanillaOpinionLimit);
+                moodLimits[i] = preset == Preset.Vanilla ? Vanilla : 1;
+                opinionLimits[i] = preset == Preset.LessRebuffOpinion ? 1 : Vanilla;
             }
         }
 

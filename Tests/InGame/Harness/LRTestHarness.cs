@@ -294,6 +294,8 @@ namespace LRTest
             Check(Memories(a, rebuffedOpinion, b).Count == 1 && Memories(a, rebuffedOpinion, c).Count == 1,
                 "with Less Rebuff + opinion, a penalty about one person stays when another person gives the same one", Describe(Memories(a, rebuffedOpinion)));
 
+            PresetStorageChecks();
+
             // A custom limit above the game's own, and a limit set to the game's own value.
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Settings.SetMoodLimit(BrokeUp, 3);
@@ -389,6 +391,94 @@ namespace LRTest
             {
                 return new[] { "threw " + e.GetType().Name + ": " + e.Message };
             }
+        }
+
+        // A preset keeps its values when the game's own limits change, as a later version or another mod might change them.
+        // Only the values the mod recorded are changed here, each put back right after. Then the setters' out-of-range values.
+        private void PresetStorageChecks()
+        {
+            RomanceThought t = RomanceThoughts.All[BrokeUp];
+            int vanillaMood = t.vanillaMoodLimit, vanillaOpinion = t.vanillaOpinionLimit;
+            int newMood = vanillaMood + 2, newOpinion = vanillaOpinion + 2;
+
+            // { preset, its mood and opinion limits for BrokeUp once the game's own change }
+            (LessRebuffSettings.Preset preset, int mood, int opinion)[] expected =
+            {
+                (LessRebuffSettings.Preset.Vanilla, newMood, newOpinion),
+                (LessRebuffSettings.Preset.LessRebuff, 1, newOpinion),
+                (LessRebuffSettings.Preset.LessRebuffOpinion, 1, 1),
+            };
+            foreach ((LessRebuffSettings.Preset preset, int mood, int opinion) in expected)
+            {
+                Settings.ApplyPreset(preset);
+                int gotMood, gotOpinion;
+                try
+                {
+                    t.vanillaMoodLimit = newMood;
+                    t.vanillaOpinionLimit = newOpinion;
+                    gotMood = Settings.MoodLimit(BrokeUp);
+                    gotOpinion = Settings.OpinionLimit(BrokeUp);
+                }
+                finally
+                {
+                    t.vanillaMoodLimit = vanillaMood;
+                    t.vanillaOpinionLimit = vanillaOpinion;
+                }
+                Check(gotMood == mood && gotOpinion == opinion,
+                    preset + " preset: when the game's own BrokeUp limits change from " + vanillaMood + " and " + vanillaOpinion + " to " + newMood + " and " + newOpinion + ", its limits are " + mood + " and " + opinion,
+                    "got " + gotMood + " and " + gotOpinion);
+            }
+
+            // Also a mood 1 picked while the game's own limit was 1 too.
+            int moodAfter;
+            try
+            {
+                t.vanillaMoodLimit = 1;
+                Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+                t.vanillaMoodLimit = newMood;
+                moodAfter = Settings.MoodLimit(BrokeUp);
+            }
+            finally
+            {
+                t.vanillaMoodLimit = vanillaMood;
+            }
+            Check(moodAfter == 1, "Less Rebuff preset: a mood limit of 1 picked while the game's own was also 1 stays 1 when the game's changes", "got " + moodAfter);
+
+            // The settings file keeps the preset's 1s, and they load back as 1s.
+            LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuffOpinion);
+            mod.WriteSettings();
+            string xml = File.ReadAllText(SettingsPath());
+            string[] alreadyOne = Enumerable.Range(0, RomanceThoughts.All.Length).Where(i => VanillaOpinion[i] == 1).Select(i => RomanceThoughts.All[i].key).ToArray();
+            Check(alreadyOne.All(k => xml.Contains("<opinion_" + k + ">1</opinion_" + k + ">")),
+                "Less Rebuff + opinion saves 1, not vanilla, for " + string.Join(", ", alreadyOne) + ", whose limit in the game is also 1", xml);
+            LessRebuffSettings loaded = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
+            int loadedOpinion;
+            try
+            {
+                t.vanillaOpinionLimit = newOpinion;
+                loadedOpinion = loaded.OpinionLimit(BrokeUp);
+            }
+            finally
+            {
+                t.vanillaOpinionLimit = vanillaOpinion;
+            }
+            Check(loadedOpinion == 1, "loaded back, those 1s stay 1 when the game's own limit changes", "got " + loadedOpinion);
+
+            // The setters store what loading the settings would: -1 (Vanilla) follows the game, anything else below 1 is 1.
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+            Settings.SetMoodLimit(Rebuffed, 0);
+            int zero = Settings.MoodLimit(Rebuffed);
+            Settings.SetMoodLimit(Rebuffed, -5);
+            int minusFive = Settings.MoodLimit(Rebuffed);
+            Settings.SetOpinionLimit(Rebuffed, 0);
+            int opinionZero = Settings.OpinionLimit(Rebuffed);
+            Settings.SetMoodLimit(Rebuffed, LessRebuffSettings.Vanilla);
+            int followsGame = Settings.MoodLimit(Rebuffed);
+            Check(zero == 1 && minusFive == 1 && opinionZero == 1 && followsGame == VanillaMood[Rebuffed],
+                "setting a limit of 0 or -5 stores 1, and -1 follows the game, as loading the settings would",
+                "mood 0 -> " + zero + ", mood -5 -> " + minusFive + ", opinion 0 -> " + opinionZero + ", mood -1 -> " + followsGame);
+            Check(t.vanillaMoodLimit == VanillaMood[BrokeUp] && t.vanillaOpinionLimit == VanillaOpinion[BrokeUp], "after that, the recorded game limits are as the game loaded them");
         }
 
         // The settings page's [-] and [+] buttons, also for a game limit below 1, which only another mod would set: 0
