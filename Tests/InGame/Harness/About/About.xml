@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ModMetaData>
+  <name>Less Rebuff test harness</name>
+  <author>githubcreaker</author>
+  <packageId>lrtest.harness</packageId>
+  <supportedVersions>
+    <li>1.7</li>
+  </supportedVersions>
+  <modDependencies>
+    <li>
+      <packageId>githubcreaker.LessRebuff</packageId>
+      <displayName>Less Rebuff (Configurable)</displayName>
+    </li>
+  </modDependencies>
+  <loadAfter>
+    <li>githubcreaker.LessRebuff</li>
+  </loadAfter>
+  <description>In-game tests for Less Rebuff (Tests/InGame in its repository). Does nothing unless RimWorld is started with -lrtest=&lt;scenario&gt;.</description>
+</ModMetaData>

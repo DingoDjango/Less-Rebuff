@@ -1,0 +1,425 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using LessRebuff;
+using RimWorld;
+using UnityEngine;
+using Verse;
+
+namespace LRTest
+{
+    /// <summary>
+    /// In-game tests for Less Rebuff. Inert unless the game is started with -lrtest=main or -lrtest=reload.
+    /// main starts with no settings file and leaves one for reload, which checks that the game applied it at startup.
+    /// Each check is logged as "[LRTEST] PASS ..." or, as a warning, "[LRTEST] FAIL ...", then one "[LRTEST] RESULT"
+    /// line, and the game quits. Started with -Headless, the game draws no UI, so main skips the settings window checks.
+    /// </summary>
+    public class LRTestComponent : GameComponent
+    {
+        private const string P = "[LRTEST] ";
+
+        // The game's own limits in RimWorld 1.7, indexed like RomanceThoughts.All.
+        private static readonly int[] VanillaMood = { 5, 5, 2, 2, 2, 5 };
+        private static readonly int[] VanillaOpinion = { 5, 5, 1, 1, 1, 1 };
+        private const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2;
+
+        // Dialog_ModSettings: a 900 x 700 window with an 18 margin gives the mod 864 x 584 below its title.
+        private static readonly Rect SettingsRect = new Rect(0f, 40f, 864f, 584f);
+
+        private readonly string scenario;
+        private readonly bool active;
+        private readonly bool headless;
+        private int step, frames;
+        private int checks, failures, errorsBefore;
+        private Dialog_ModSettings dialog;
+        private bool drawPending;
+        private float drawnHeight = -1f;
+        private string drawException;
+        private Pawn a, b, c, d;
+
+        private static LessRebuffSettings Settings => LessRebuffMod.Settings;
+
+        public LRTestComponent(Game game)
+        {
+            active = GenCommandLine.TryGetCommandLineArg("lrtest", out scenario) && (scenario == "main" || scenario == "reload");
+            headless = GenCommandLine.CommandLineArgPassed("headless");
+        }
+
+        public override void GameComponentUpdate()
+        {
+            if (!active)
+            {
+                return;
+            }
+            try
+            {
+                switch (step)
+                {
+                    case 0:
+                        if (Current.ProgramState != ProgramState.Playing || Find.CurrentMap == null || LongEventHandler.ShouldWaitForEvent)
+                        {
+                            return;
+                        }
+                        GenCommandLine.TryGetCommandLineArg("lrtestrun", out string run);
+                        Log.Message(P + "start scenario=" + scenario + " run=" + run + (headless ? " headless" : ""));
+                        // Errors from here on are the tests'. run.sh checks the whole log, startup included.
+                        errorsBefore = ErrorCount();
+                        StartupChecks();
+                        MakePawns();
+                        if (scenario == "main")
+                        {
+                            MainChecks();
+                            step = 1;
+                            if (headless)
+                            {
+                                Log.Message(P + "SKIP the settings window checks: a headless game draws no UI");
+                                PersistenceChecks();
+                                step = 9;
+                            }
+                        }
+                        else
+                        {
+                            ReloadChecks();
+                            step = 9;
+                        }
+                        return;
+                    case 1:
+                        dialog = new Dialog_ModSettings(LoadedModManager.GetMod<LessRebuffMod>());
+                        Find.WindowStack.Add(dialog);
+                        frames = 0;
+                        step = 2;
+                        return;
+                    case 2:
+                        if (++frames < 30)
+                        {
+                            return;
+                        }
+                        Check(Find.WindowStack.IsOpen(dialog), "the settings window opened and stayed open for 30 frames");
+                        dialog.Close(doCloseSound: false);
+                        drawPending = true;
+                        step = 3;
+                        return;
+                    case 3:
+                        if (drawPending)
+                        {
+                            return;
+                        }
+                        Check(drawException == null, "the settings page draws without an exception", drawException);
+                        Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",
+                            "used " + drawnHeight + " of " + SettingsRect.height);
+                        PersistenceChecks();
+                        step = 9;
+                        return;
+                    case 9:
+                        Finish(null);
+                        return;
+                    case 10:
+                        if (++frames == 30)
+                        {
+                            Root.Shutdown();
+                        }
+                        return;
+                }
+            }
+            catch (Exception e)
+            {
+                Finish("exception: " + e);
+            }
+        }
+
+        public override void GameComponentOnGUI()
+        {
+            if (!active || !drawPending || Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+            try
+            {
+                drawnHeight = SettingsWindow.Draw(SettingsRect, Settings);
+            }
+            catch (Exception e)
+            {
+                drawException = e.ToString();
+            }
+            drawPending = false;
+        }
+
+        // Checks that hold in both scenarios: the mod is loaded and found the game's thoughts with their vanilla limits.
+        private void StartupChecks()
+        {
+            ModContentPack mod = LoadedModManager.RunningModsListForReading.FirstOrDefault(m => m.PackageId == "githubcreaker.lessrebuff");
+            if (!Check(mod != null, "Less Rebuff is among the running mods"))
+            {
+                throw new Exception("Less Rebuff is not loaded");
+            }
+            Log.Message(P + "mod root=" + mod.RootDir + " folders=" + string.Join(" | ", mod.foldersToLoadDescendingOrder)
+                + " assemblies=" + string.Join(", ", mod.assemblies.loadedAssemblies.Select(x => x.GetName().Name + " " + x.ManifestModule.ModuleVersionId)));
+            Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "LessRebuff"), "the game loaded LessRebuff.dll");
+            Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup");
+
+            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            {
+                RomanceThought t = RomanceThoughts.All[i];
+                Check(t.moodDef != null && t.opinionDef != null, t.key + ": both thoughts found");
+                Check(t.vanillaMoodLimit == VanillaMood[i] && t.vanillaOpinionLimit == VanillaOpinion[i], t.key + ": vanilla limits recorded",
+                    "mood " + t.vanillaMoodLimit + ", opinion " + t.vanillaOpinionLimit);
+            }
+
+            string[] keys = new[]
+            {
+                "Intro", "Current", "Custom", "ColumnEvent", "ColumnMood", "ColumnMood_Desc", "ColumnOpinion", "ColumnOpinion_Desc",
+                "Vanilla", "NoLimit", "NotInGame", "MoodTip", "OpinionTip", "Footnote",
+                "Preset_Vanilla", "Preset_Vanilla_Desc", "Preset_LessRebuff", "Preset_LessRebuff_Desc", "Preset_LessRebuffOpinion", "Preset_LessRebuffOpinion_Desc",
+            }.Concat(RomanceThoughts.All.SelectMany(t => new[] { "Event_" + t.key, "Event_" + t.key + "_Desc" })).Select(k => "LessRebuff_" + k).ToArray();
+            string[] missing = keys.Where(k => !k.CanTranslate()).ToArray();
+            Check(missing.Length == 0, "all " + keys.Length + " translation keys exist", string.Join(", ", missing));
+        }
+
+        private void MainChecks()
+        {
+            Check(!File.Exists(SettingsPath()), "no settings file at startup");
+
+            // Defaults: Less Rebuff's original behaviour.
+            CheckLimits("defaults applied at startup", new[] { 1, 1, 1, 1, 1, 1 }, VanillaOpinion);
+            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff, "the defaults are the Less Rebuff preset");
+            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            {
+                ThoughtDef mood = RomanceThoughts.All[i].moodDef;
+                ClearAll();
+                Gain(mood, b, c, d);
+                List<Thought_Memory> left = Memories(a, mood);
+                Check(left.Count == 1 && left[0].otherPawn == d, RomanceThoughts.All[i].key + ": with the defaults, the newest of three mood penalties replaces the others",
+                    Describe(left));
+                ClearAll();
+                Gain(mood, b, b);
+                Check(Memories(a, mood).Count == 1, RomanceThoughts.All[i].key + ": with the defaults, a repeat from the same person doesn't stack");
+            }
+            OpinionStacking("with the defaults", Rebuffed, 3, 3);
+            OpinionStacking("with the defaults", HadToRebuff, 3, 3);
+
+            // Vanilla preset.
+            Settings.ApplyPreset(LessRebuffSettings.Preset.Vanilla);
+            RomanceThoughts.Apply(Settings);
+            CheckLimits("Vanilla preset", VanillaMood, VanillaOpinion);
+            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.Vanilla, "the Vanilla preset is recognised");
+            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            {
+                ThoughtDef mood = RomanceThoughts.All[i].moodDef;
+                ClearAll();
+                Gain(mood, b, c, d);
+                int expected = Math.Min(3, VanillaMood[i]);
+                Check(Memories(a, mood).Count == expected, RomanceThoughts.All[i].key + ": with Vanilla, three mood penalties from three people leave " + expected,
+                    Describe(Memories(a, mood)));
+            }
+            // In the game, mood penalties about different people count in full; about the same person, less.
+            ThoughtDef rebuffedMood = RomanceThoughts.All[Rebuffed].moodDef;
+            ClearAll();
+            Gain(rebuffedMood, b);
+            float one = MoodOffsetOf(a, rebuffedMood);
+            ClearAll();
+            Gain(rebuffedMood, b, c, d);
+            float three = MoodOffsetOf(a, rebuffedMood);
+            Check(one < 0f && Mathf.Approximately(three, 3f * one), "with Vanilla, rebuffs by three people count in full", "one " + one + ", three " + three);
+            ClearAll();
+            Gain(rebuffedMood, b, b, b);
+            float same = MoodOffsetOf(a, rebuffedMood);
+            float m = rebuffedMood.stackedEffectMultiplier;
+            Check(Mathf.Approximately(same, one * (1f + m + m * m)), "with Vanilla, three rebuffs by the same person count less", "three " + same + ", one " + one);
+            OpinionStacking("with Vanilla", Rebuffed, 5, 5);
+
+            // Less Rebuff + opinion preset.
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuffOpinion);
+            RomanceThoughts.Apply(Settings);
+            CheckLimits("Less Rebuff + opinion preset", new[] { 1, 1, 1, 1, 1, 1 }, new[] { 1, 1, 1, 1, 1, 1 });
+            Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuffOpinion, "the Less Rebuff + opinion preset is recognised");
+            OpinionStacking("with Less Rebuff + opinion", Rebuffed, 3, 1);
+            OpinionStacking("with Less Rebuff + opinion", HadToRebuff, 3, 1);
+            // The limit is per person: a penalty about someone else doesn't remove this one.
+            ThoughtDef rebuffedOpinion = RomanceThoughts.All[Rebuffed].opinionDef;
+            ClearAll();
+            Gain(rebuffedOpinion, b, c);
+            Check(Memories(a, rebuffedOpinion, b).Count == 1 && Memories(a, rebuffedOpinion, c).Count == 1,
+                "with Less Rebuff + opinion, a penalty about one person stays when another person gives the same one", Describe(Memories(a, rebuffedOpinion)));
+
+            // A custom limit above the game's own, and a limit set to the game's own value.
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+            Settings.SetMoodLimit(BrokeUp, 3);
+            RomanceThoughts.Apply(Settings);
+            Check(RomanceThoughts.All[BrokeUp].moodDef.stackLimit == 3, "a custom mood limit of 3 is applied");
+            Check(Settings.CurrentPreset() == null, "custom settings match no preset");
+            ClearAll();
+            Gain(RomanceThoughts.All[BrokeUp].moodDef, b, c, d);
+            Check(Memories(a, RomanceThoughts.All[BrokeUp].moodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
+            ClearAll();
+        }
+
+        // Saves a mix of settings, reads the file and loads it back. Leaves the file for the reload scenario.
+        private void PersistenceChecks()
+        {
+            LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
+            Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+            Settings.SetMoodLimit(Rebuffed, 5);
+            Settings.SetMoodLimit(BrokeUp, 3);
+            Settings.SetOpinionLimit(Rebuffed, 2);
+            mod.WriteSettings();
+            CheckLimits("settings applied when written", new[] { 5, 1, 3, 1, 1, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+
+            string path = SettingsPath();
+            string xml = File.Exists(path) ? File.ReadAllText(path) : "";
+            Log.Message(P + "settings file " + path + ":\n" + xml);
+            Check(xml.Contains("<mood_Rebuffed>-1</mood_Rebuffed>"), "a limit equal to the game's own is saved as vanilla (-1)");
+            Check(xml.Contains("<mood_BrokeUp>3</mood_BrokeUp>") && xml.Contains("<opinion_Rebuffed>2</opinion_Rebuffed>"), "changed limits are saved");
+            Check(!xml.Contains("mood_HadToRebuff") && !xml.Contains("opinion_BrokeUp"), "default limits aren't written");
+
+            LessRebuffSettings loaded = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
+            Check(loaded.MoodLimit(Rebuffed) == 5 && loaded.MoodLimit(HadToRebuff) == 1 && loaded.MoodLimit(BrokeUp) == 3
+                && loaded.OpinionLimit(Rebuffed) == 2 && loaded.OpinionLimit(HadToRebuff) == 5, "the saved settings load back");
+
+            // A hand-edited limit below 1 loads as 1, not as a limit that would drop the thought at once.
+            File.WriteAllText(path, xml.Replace("</ModSettings>", "<opinion_HadToRebuff>-5</opinion_HadToRebuff><mood_Divorced>0</mood_Divorced></ModSettings>"));
+            LessRebuffSettings edited = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
+            Check(edited.OpinionLimit(HadToRebuff) == 1 && edited.MoodLimit(4) == 1, "limits below 1 in the file load as 1",
+                "opinion " + edited.OpinionLimit(HadToRebuff) + ", mood " + edited.MoodLimit(4));
+            File.WriteAllText(path, xml);
+        }
+
+        // After main: the game applied the saved settings at startup.
+        private void ReloadChecks()
+        {
+            Check(File.Exists(SettingsPath()), "the settings file from the main scenario is there");
+            CheckLimits("saved settings applied at startup", new[] { 5, 1, 3, 1, 1, 1 }, new[] { 2, 5, 1, 1, 1, 1 });
+            Check(Settings.CurrentPreset() == null, "the saved settings match no preset");
+            ClearAll();
+            Gain(RomanceThoughts.All[BrokeUp].moodDef, b, c, d);
+            Check(Memories(a, RomanceThoughts.All[BrokeUp].moodDef).Count == 3, "three break-ups stack, as saved");
+            OpinionStacking("as saved", Rebuffed, 3, 2);
+            ClearAll();
+        }
+
+        private void CheckLimits(string what, int[] mood, int[] opinion)
+        {
+            int[] gotMood = RomanceThoughts.All.Select(t => t.moodDef.stackLimit).ToArray();
+            int[] gotOpinion = RomanceThoughts.All.Select(t => t.opinionDef.stackLimitForSameOtherPawn).ToArray();
+            Check(gotMood.SequenceEqual(mood) && gotOpinion.SequenceEqual(opinion), what + ": the thoughts' limits",
+                "mood [" + string.Join(",", gotMood) + "], opinion [" + string.Join(",", gotOpinion) + "]");
+        }
+
+        // The colonist gains the event's opinion penalty about b `times` times; `expected` of them should stay, and the
+        // opinion they add up to should follow the game's stacking.
+        private void OpinionStacking(string when, int index, int times, int expected)
+        {
+            ThoughtDef def = RomanceThoughts.All[index].opinionDef;
+            ClearAll();
+            Gain(def, b);
+            float one = ((ISocialThought)Memories(a, def, b)[0]).OpinionOffset();
+            ClearAll();
+            for (int i = 0; i < times; i++)
+            {
+                Gain(def, b);
+            }
+            List<Thought_Memory> left = Memories(a, def, b);
+            float sum = 0f, factor = 1f;
+            for (int i = 0; i < expected; i++)
+            {
+                sum += one * factor;
+                factor *= def.stackedEffectMultiplier;
+            }
+            int opinion = left.Count > 0 ? a.needs.mood.thoughts.OpinionOffsetOfGroup((ISocialThought)left[0], b) : 0;
+            Check(left.Count == expected && opinion == Mathf.RoundToInt(sum),
+                RomanceThoughts.All[index].key + ": " + when + ", " + times + " opinion penalties about the same person leave " + expected,
+                "left " + left.Count + ", opinion " + opinion + ", expected " + Mathf.RoundToInt(sum));
+        }
+
+        private void MakePawns()
+        {
+            Map map = Find.CurrentMap;
+            List<ThoughtDef> defs = RomanceThoughts.All.SelectMany(t => new[] { t.moodDef, t.opinionDef }).ToList();
+            Pawn Make()
+            {
+                for (int attempt = 0; attempt < 20; attempt++)
+                {
+                    PawnGenerationRequest request = new PawnGenerationRequest(PawnKindDefOf.Colonist, Faction.OfPlayer,
+                        forceGenerateNewPawn: true, canGeneratePawnRelations: false, allowPregnant: false, allowAddictions: false,
+                        fixedBiologicalAge: 30f, fixedChronologicalAge: 30f);
+                    Pawn p = PawnGenerator.GeneratePawn(request);
+                    // A trait or gene can stop a pawn from getting a thought; such a pawn can't take part.
+                    if (defs.All(def => ThoughtUtility.CanGetThought(p, def)))
+                    {
+                        GenSpawn.Spawn(p, CellFinder.RandomClosewalkCellNear(map.Center, map, 10), map);
+                        return p;
+                    }
+                }
+                throw new Exception("no generated colonist could get all twelve thoughts");
+            }
+            a = Make();
+            b = Make();
+            c = Make();
+            d = Make();
+            Log.Message(P + "pawns: " + string.Join(", ", new[] { a, b, c, d }.Select(p => p.LabelShort)));
+        }
+
+        private void ClearAll()
+        {
+            foreach (RomanceThought t in RomanceThoughts.All)
+            {
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.moodDef);
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.opinionDef);
+            }
+        }
+
+        private void Gain(ThoughtDef def, params Pawn[] others)
+        {
+            foreach (Pawn other in others)
+            {
+                a.needs.mood.thoughts.memories.TryGainMemory(def, other);
+            }
+        }
+
+        private static List<Thought_Memory> Memories(Pawn p, ThoughtDef def, Pawn about = null) =>
+            p.needs.mood.thoughts.memories.Memories.Where(m => m.def == def && (about == null || m.otherPawn == about)).ToList();
+
+        private static float MoodOffsetOf(Pawn p, ThoughtDef def)
+        {
+            List<Thought> groups = new List<Thought>();
+            p.needs.mood.thoughts.GetDistinctMoodThoughtGroups(groups);
+            return groups.Where(g => g.def == def).Sum(g => p.needs.mood.thoughts.MoodOffsetOfGroup(g));
+        }
+
+        private static string Describe(List<Thought_Memory> memories) =>
+            memories.Count + " left: " + string.Join(", ", memories.Select(m => "about " + (m.otherPawn?.LabelShort ?? "nobody")));
+
+        private static string SettingsPath()
+        {
+            LessRebuffMod mod = LoadedModManager.GetMod<LessRebuffMod>();
+            return Path.Combine(GenFilePaths.ConfigFolderPath, GenText.SanitizeFilename("Mod_" + mod.Content.FolderName + "_" + mod.GetType().Name + ".xml"));
+        }
+
+        private static int ErrorCount() => Log.Messages.Count(m => m.type == LogMessageType.Error);
+
+        private bool Check(bool ok, string what, string detail = null)
+        {
+            checks++;
+            if (ok)
+            {
+                Log.Message(P + "PASS " + what);
+            }
+            else
+            {
+                failures++;
+                Log.Warning(P + "FAIL " + what + (detail.NullOrEmpty() ? "" : " (" + detail + ")"));
+            }
+            return ok;
+        }
+
+        private void Finish(string abortReason)
+        {
+            int errors = ErrorCount() - errorsBefore;
+            bool pass = abortReason == null && failures == 0 && errors == 0;
+            Log.Message(P + "RESULT " + (pass ? "PASS" : "FAIL") + " scenario=" + scenario + " checks=" + checks + " failed=" + failures
+                + " errors=" + errors + (abortReason == null ? "" : " aborted: " + abortReason));
+            step = 10;
+            frames = 0;
+        }
+    }
+}

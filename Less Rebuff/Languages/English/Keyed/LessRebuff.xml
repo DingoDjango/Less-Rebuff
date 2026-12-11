@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+
+  <!-- Mod settings page: Options > Mod settings > Less Rebuff. Each _Desc text is a tooltip. -->
+
+  <LessRebuff_Intro>Sets how many of each romance penalty a colonist can have at once. The default is Less Rebuff's original behaviour: mood penalties don't stack, and opinion penalties stack as in the game.</LessRebuff_Intro>
+
+  <LessRebuff_Preset_Vanilla>Vanilla</LessRebuff_Preset_Vanilla>
+  <LessRebuff_Preset_Vanilla_Desc>Every penalty stacks as in the game, as if this mod weren't loaded.</LessRebuff_Preset_Vanilla_Desc>
+  <LessRebuff_Preset_LessRebuff>Less Rebuff</LessRebuff_Preset_LessRebuff>
+  <LessRebuff_Preset_LessRebuff_Desc>Less Rebuff's original behaviour, and the default: each mood penalty applies once at most, and opinion penalties stack as in the game.</LessRebuff_Preset_LessRebuff_Desc>
+  <LessRebuff_Preset_LessRebuffOpinion>Less Rebuff + opinion</LessRebuff_Preset_LessRebuffOpinion>
+  <LessRebuff_Preset_LessRebuffOpinion_Desc>Each mood penalty applies once at most, and so does each opinion penalty about the same person. In the game only the first two (a failed romance, either way) stack opinion, up to 5 times each.</LessRebuff_Preset_LessRebuffOpinion_Desc>
+
+  <!-- {0}: a preset's name, or LessRebuff_Custom. -->
+  <LessRebuff_Current>Current settings: {0}</LessRebuff_Current>
+  <LessRebuff_Custom>Custom</LessRebuff_Custom>
+
+  <LessRebuff_ColumnEvent>Event</LessRebuff_ColumnEvent>
+  <LessRebuff_ColumnMood>Mood: most at once</LessRebuff_ColumnMood>
+  <LessRebuff_ColumnMood_Desc>How many of the event's mood penalty a colonist can have at once, from anyone. With more than one, each extra one counts at full strength if it's about someone else, or less if it's about the same person.</LessRebuff_ColumnMood_Desc>
+  <LessRebuff_ColumnOpinion>Opinion: most per person</LessRebuff_ColumnOpinion>
+  <LessRebuff_ColumnOpinion_Desc>How many of the event's opinion penalty a colonist can have about the same person. Each extra one counts for less than the one before.</LessRebuff_ColumnOpinion_Desc>
+
+  <!-- {0}: the game's own limit, or LessRebuff_NoLimit. -->
+  <LessRebuff_Vanilla>(vanilla {0})</LessRebuff_Vanilla>
+  <!-- Shown for a limit another mod has removed. -->
+  <LessRebuff_NoLimit>none</LessRebuff_NoLimit>
+  <!-- Shown instead of a limit when the game has no such thought, as when another mod removed it. -->
+  <LessRebuff_NotInGame>not in this game</LessRebuff_NotInGame>
+
+  <LessRebuff_Event_Rebuffed>Failed to romance someone</LessRebuff_Event_Rebuffed>
+  <LessRebuff_Event_Rebuffed_Desc>The colonist tried to romance someone and was turned down.</LessRebuff_Event_Rebuffed_Desc>
+  <LessRebuff_Event_HadToRebuff>Someone failed to romance me</LessRebuff_Event_HadToRebuff>
+  <LessRebuff_Event_HadToRebuff_Desc>Someone tried to romance the colonist and was turned down. The colonist gets the mood penalty only when their opinion of that person is 0 or lower.</LessRebuff_Event_HadToRebuff_Desc>
+  <LessRebuff_Event_BrokeUp>Someone broke up with me</LessRebuff_Event_BrokeUp>
+  <LessRebuff_Event_BrokeUp_Desc>The colonist's lover or fiancé broke up with them.</LessRebuff_Event_BrokeUp_Desc>
+  <LessRebuff_Event_CheatedOn>Someone cheated on me</LessRebuff_Event_CheatedOn>
+  <LessRebuff_Event_CheatedOn_Desc>The colonist's lover or fiancé started a romance with someone else, which ended their relationship.</LessRebuff_Event_CheatedOn_Desc>
+  <LessRebuff_Event_Divorced>Someone divorced me</LessRebuff_Event_Divorced>
+  <LessRebuff_Event_Divorced_Desc>The colonist's spouse divorced them.</LessRebuff_Event_Divorced_Desc>
+  <LessRebuff_Event_ProposalRejected>Someone rejected my marriage proposal</LessRebuff_Event_ProposalRejected>
+  <LessRebuff_Event_ProposalRejected_Desc>The colonist proposed marriage and was turned down.</LessRebuff_Event_ProposalRejected_Desc>
+
+  <!-- In each event's tooltip, from the game's own thoughts. {0}: the thought's label, with "..." for the other person; {1}: its mood or opinion effect; {2}: how many days it lasts. -->
+  <LessRebuff_MoodTip>Mood: "{0}", {1} for {2} days.</LessRebuff_MoodTip>
+  <LessRebuff_OpinionTip>Opinion of them: "{0}", {1} for {2} days.</LessRebuff_OpinionTip>
+
+  <LessRebuff_Footnote>Changes apply at once, in a game in progress too. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty, or when they wear off.</LessRebuff_Footnote>
+
+</LanguageData>

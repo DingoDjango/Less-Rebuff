@@ -1,22 +1,68 @@
-![Less Rebuff](https://i.imgur.com/XXflxGx.png)
+# Less Rebuff (Configurable)
 
-Some nerfs to the mood effects of failed romance.
+A RimWorld 1.7 mod that tones down the mood effects of failed romance, with settings for each penalty.
 
-![Description](https://i.imgur.com/OG6xUzd.png)
+By default, each of these mood penalties applies once at most, instead of stacking:
 
-Reduces the stack limit of the following mood penalties relating to romance to x1:
 - Failed to romance someone.
 - Someone failed to romance me.
-- Someone broke-up with me.
+- Someone broke up with me.
 - Someone cheated on me.
 - Someone divorced me.
 - Someone rejected my marriage proposal.
 
-![Notes](https://i.imgur.com/GSbppLC.png)
+This continues [Less Rebuff](https://github.com/DingoDjango/Less-Rebuff) by KapTaiN_KaVerN and Dingo ([Steam Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=774543761)), which does the same with an XML patch and has no settings. It replaces that mod (`Dingo.LessRebuff`), so don't run both.
 
-Mod suggested in the Ludeon forum [here](https://ludeon.com/forums/index.php?topic=21733.msg236105), on Reddit and even in some YouTube Let's Play series.
+## Settings
 
-![Credits](https://i.imgur.com/M5vIOEd.png)
+Options > Mod settings > Less Rebuff shows one row per event above, with two limits:
 
-- Original author & collaborator - [kaptain_kavern](https://ludeon.com/forums/index.php?action=profile;u=43580)
-- [RimWorld Font](https://ludeon.com/forums/index.php?topic=11022.0) - [Marnador](https://ludeon.com/forums/index.php?action=profile;u=36313)
+- **Mood: most at once**: how many of the event's mood penalty a colonist can have at once, from anyone.
+- **Opinion: most per person**: how many of the event's opinion penalty a colonist can have about the same person.
+
+Each limit shows the game's own value beside it, and each row's tooltip lists the event's mood and opinion effects as the game defines them. Three presets set every limit:
+
+| Preset | Mood | Opinion |
+| --- | --- | --- |
+| Vanilla | as in the game | as in the game |
+| Less Rebuff (the default) | 1 | as in the game |
+| Less Rebuff + opinion | 1 | 1 |
+
+In the game, the mood limits are 5, 5, 2, 2, 2 and 5 (in the order above). Only the first two events stack opinion, up to 5 times each about the same person (−10 and −15 each, up to −41 and −61). The others already allow one per person.
+
+Changes apply at once, in a game in progress too. Lowering a limit doesn't take away penalties colonists already have: the extra ones go the next time the colonist gets the same penalty, or when they wear off. The settings are kept in RimWorld's `Config` folder, not in saves, so the mod is safe to add to or remove from a game in progress.
+
+## How it works
+
+The mod changes two fields of the game's thoughts once the game has loaded them, and again whenever the settings change:
+
+- A mood thought's `stackLimit` caps how many of it a colonist can have at once. Past the limit, the oldest goes.
+- An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.
+
+The game reads both each time a colonist gains the thought. Before changing them, the mod records the values the game loaded, which the Vanilla preset and the "vanilla" values on the settings page use. A limit set to the game's own value is saved as "vanilla", so it follows the game if a later version changes it.
+
+## Building
+
+The mod's DLL, `Less Rebuff/1.7/Assemblies/LessRebuff.dll`, is built from `Source/LessRebuff` with the .NET 10 SDK, against RimWorld 1.7's own `Assembly-CSharp.dll` and `UnityStubs.dll`:
+
+```bash
+dotnet build Source/LessRebuff -c Release
+```
+
+On macOS the project finds RimWorld in Steam's default place. Elsewhere, pass the folder that holds those DLLs with `-p:RimWorldManagedDir="/path/to/folder"`.
+
+To also copy the mod into RimWorld's `Mods` folder (as `Mods/LessRebuff-Configurable`), ready to try or to upload to the Steam Workshop:
+
+```bash
+dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
+```
+
+The copy mirrors the `Less Rebuff` folder, so it holds only the mod's files. After the first Workshop upload, RimWorld writes `About/PublishedFileId.txt` into that copy, and the next deploy copies it back here, to be committed.
+
+## Tests
+
+`Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page and saving and loading the settings. See [Tests/InGame/README.md](Tests/InGame/README.md).
+
+## Credits
+
+- Original mod by KapTaiN_KaVerN and Dingo: https://github.com/DingoDjango/Less-Rebuff

@@ -1,0 +1,37 @@
+# In-game tests
+
+These tests run the mod in RimWorld 1.7 itself. A small test mod, the harness (`Harness/`, `packageId` `lrtest.harness`), starts a quick-test colony with `-quicktest`, generates four adult colonists and checks the mod's settings and the game's stacking. It logs each check to the game's log and then quits the game. `run.sh` does the setup, runs each scenario and reads the results.
+
+## Running them
+
+Requirements: macOS, RimWorld 1.7 from Steam in its default place (or set `RIMWORLD_DIR`), the .NET 10 SDK, and GNU `timeout` (`brew install coreutils`). RimWorld must not be running.
+
+From the repository root:
+
+```bash
+Tests/InGame/run.sh
+```
+
+The game opens in a 1280 × 800 window twice, for about 30 seconds each. To keep the window from coming up, add `--headless`, which skips the three checks that need a window (the settings window opens, its page draws without an exception, and it fits):
+
+```bash
+Tests/InGame/run.sh --headless
+```
+
+The script prints every check, then `PASSED` or `FAILED` for each scenario, and exits with 1 if any failed. A scenario passes only when the game's log is from that launch, the game quit by itself with status 0, the harness logged `RESULT PASS`, and the log has no `ERROR`, `FATAL` or `CRITICAL` record after the game logged its command line. The engine sometimes logs an error from `Prefs.UIScale` in its first GUI frame, before the game starts and loads any mod: the script reports errors from before that point but doesn't fail the run for them. Each scenario's log is kept in `$TMPDIR/lessrebuff-ingame-tests/results/player-<scenario>.log`.
+
+## Scenarios
+
+| Scenario | Checks |
+| --- | --- |
+| `main` | Starts with no settings file. The mod is loaded with its DLL and found all twelve thoughts, with the game's limits; all translation keys exist. The defaults (Less Rebuff) are applied at startup: the newest of three mood penalties replaces the others, a repeat from the same person doesn't stack, and opinion stacks as in the game. Vanilla restores every limit, and mood penalties from three people count in full while three from the same person count less. Less Rebuff + opinion keeps one opinion penalty per person, without removing one about someone else. A custom limit of 3 lets three break-ups stack. The settings window opens, draws and fits. The settings file holds only changed limits, with a limit equal to the game's own saved as vanilla, and loads back; limits below 1 in a hand-edited file load as 1. Leaves the settings file for `reload`. 61 checks (58 with `--headless`) |
+| `reload` | Starts with the settings file from `main`: the game applied it at startup, and colonists stack as it says. 21 checks |
+
+## What it changes, and puts back
+
+- It builds the mod (`Less Rebuff/1.7/Assemblies/LessRebuff.dll`) and the harness (`Harness/bin/`).
+- It copies the mod and the harness into RimWorld's `Mods` folder as `LRTest_LessRebuff` and `LRTest_Harness`, because `-mod=` loads only mods there, and removes them afterwards. If either is there when it starts, from a run that didn't finish, it stops and asks you to delete it.
+- Every launch of the game rotates `Player.log` into `Player-prev.log`. Both are backed up first and put back afterwards. If they can't be put back, the backup stays in `$TMPDIR/lessrebuff-ingame-tests/log-backup`, and the next run stops until you've copied them back and deleted it.
+- The game runs with a throwaway save-data folder (`-savedatafolder`), so your saves, mod list, settings and options aren't touched. Its `Prefs.xml`, written before each launch, gives a window instead of full screen, no sound, dev mode (without it, the game logs an error that the window is too small at a Retina display's UI scale) and running in the background (without it, a game window that isn't in front stops loading).
+
+Environment variables: `RIMWORLD_DIR` and `LOG_DIR` for other install places, `LR_TEST_DIR` for the work folder, `LR_TEST_TIMEOUT` (seconds per scenario, default 300).

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The in-game test harness: a small mod (packageId lrtest.harness) that does nothing unless RimWorld is started with
+    -lrtest=<scenario>. Tests/InGame/run.sh builds it and installs it; see Tests/InGame/README.md. It is never shipped.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>LRTestHarness</AssemblyName>
+    <RootNamespace>LRTest</RootNamespace>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <DebugType>none</DebugType>
+    <OutputPath>bin/</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>false</GenerateDependencyFile>
+    <ProduceReferenceAssembly>false</ProduceReferenceAssembly>
+  </PropertyGroup>
+
+  <!--
+    RimWorld 1.7's managed DLLs, as for the mod itself, and the mod's own DLL, which the harness calls directly (the game
+    loads it from the mod). On macOS the game's folder defaults to the Steam install; override with
+    dotnet build -p:RimWorldManagedDir="/path/to/folder"
+  -->
+  <PropertyGroup Condition="'$(RimWorldManagedDir)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">
+    <RimWorldManagedDir>$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/RimWorld.app/Contents/MacOS/</RimWorldManagedDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <_RimWorldDir Condition="'$(RimWorldManagedDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldManagedDir)'))</_RimWorldDir>
+    <_LessRebuffDll>$(MSBuildProjectDirectory)/../../../Less Rebuff/1.7/Assemblies/LessRebuff.dll</_LessRebuffDll>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(_RimWorldDir)Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityStubs">
+      <HintPath>$(_RimWorldDir)UnityStubs.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="LessRebuff">
+      <HintPath>$(_LessRebuffDll)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <Target Name="CheckHarnessReferences" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(_RimWorldDir)Assembly-CSharp.dll')" Text="RimWorld 1.7's Assembly-CSharp.dll was not found in '$(_RimWorldDir)'. Pass the folder that holds it: dotnet build -p:RimWorldManagedDir=&quot;/path/to/folder&quot;" />
+    <Error Condition="!Exists('$(_LessRebuffDll)')" Text="The mod's DLL was not found at '$(_LessRebuffDll)'. Build the mod first: dotnet build Source/LessRebuff -c Release" />
+  </Target>
+</Project>

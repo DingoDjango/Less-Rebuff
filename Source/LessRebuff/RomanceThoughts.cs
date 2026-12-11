@@ -1,0 +1,115 @@
+using RimWorld;
+using Verse;
+
+namespace LessRebuff
+{
+    /// <summary>
+    /// One romance event and the two thoughts a colonist gets from it: a mood penalty, and an opinion penalty about the
+    /// other pawn.
+    /// </summary>
+    public sealed class RomanceThought
+    {
+        /// <summary>Names the event in the settings file and in its translation keys (LessRebuff_Event_{key}).</summary>
+        public readonly string key;
+
+        public readonly string moodDefName;
+        public readonly string opinionDefName;
+
+        /// <summary>The mood thought, found once the game has loaded its defs; null if the game has none.</summary>
+        public ThoughtDef moodDef;
+
+        /// <summary>The opinion thought, found once the game has loaded its defs; null if the game has none.</summary>
+        public ThoughtDef opinionDef;
+
+        /// <summary>The mood thought's <see cref="ThoughtDef.stackLimit"/> as the game loaded it.</summary>
+        public int vanillaMoodLimit;
+
+        /// <summary>The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> as the game loaded it.</summary>
+        public int vanillaOpinionLimit;
+
+        public RomanceThought(string key, string moodDefName, string opinionDefName)
+        {
+            this.key = key;
+            this.moodDefName = moodDefName;
+            this.opinionDefName = opinionDefName;
+        }
+    }
+
+    /// <summary>
+    /// The romance events this mod changes, and how it changes them.
+    /// </summary>
+    /// <remarks>
+    /// A mood thought's <see cref="ThoughtDef.stackLimit"/> caps how many of it a colonist can have at once, from anyone.
+    /// An opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> caps how many of it a colonist can have
+    /// about one pawn, which is all that pawn's opinion counts. Its <see cref="ThoughtDef.stackLimit"/> (300) counts
+    /// across everyone, so it is left alone: lowering it would make a colonist forget one pawn's penalty when another
+    /// pawn gave the same one. The game reads both limits each time a colonist gains the thought, so a change applies at
+    /// once, in a game in progress too.
+    /// </remarks>
+    public static class RomanceThoughts
+    {
+        public static readonly RomanceThought[] All =
+        {
+            new RomanceThought("Rebuffed", "RebuffedMyRomanceAttemptMood", "RebuffedMyRomanceAttempt"),
+            new RomanceThought("HadToRebuff", "FailedRomanceAttemptOnMeLowOpinionMood", "FailedRomanceAttemptOnMe"),
+            new RomanceThought("BrokeUp", "BrokeUpWithMeMood", "BrokeUpWithMe"),
+            new RomanceThought("CheatedOn", "CheatedOnMeMood", "CheatedOnMe"),
+            new RomanceThought("Divorced", "DivorcedMeMood", "DivorcedMe"),
+            new RomanceThought("ProposalRejected", "RejectedMyProposalMood", "RejectedMyProposal"),
+        };
+
+        private static bool defsFound;
+
+        /// <summary>
+        /// Finds the thoughts and records their limits as the game loaded them, before this mod changes them. Runs once,
+        /// and only once the game has loaded its defs (it is first called from <see cref="LessRebuffStartup"/>).
+        /// </summary>
+        public static void FindDefs()
+        {
+            if (defsFound)
+            {
+                return;
+            }
+            defsFound = true;
+            foreach (RomanceThought t in All)
+            {
+                t.moodDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.moodDefName);
+                t.opinionDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.opinionDefName);
+                if (t.moodDef != null)
+                {
+                    t.vanillaMoodLimit = t.moodDef.stackLimit;
+                }
+                else
+                {
+                    Log.Warning("[Less Rebuff] The game has no thought " + t.moodDefName + ", so its mood setting does nothing.");
+                }
+                if (t.opinionDef != null)
+                {
+                    t.vanillaOpinionLimit = t.opinionDef.stackLimitForSameOtherPawn;
+                }
+                else
+                {
+                    Log.Warning("[Less Rebuff] The game has no thought " + t.opinionDefName + ", so its opinion setting does nothing.");
+                }
+            }
+        }
+
+        /// <summary>Sets every thought's limit from the settings.</summary>
+        public static void Apply(LessRebuffSettings settings)
+        {
+            FindDefs();
+            for (int i = 0; i < All.Length; i++)
+            {
+                RomanceThought t = All[i];
+                if (t.moodDef != null)
+                {
+                    t.moodDef.stackLimit = settings.MoodLimit(i);
+                }
+                if (t.opinionDef != null)
+                {
+                    t.opinionDef.stackLimitForSameOtherPawn = settings.OpinionLimit(i);
+                }
+            }
+        }
+    }
+}

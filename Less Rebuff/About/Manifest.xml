@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Manifest>
-	<identifier>LessRebuff</identifier>
-	<version>1.6.4497.1</version>
-	<manifestUri>https://raw.githubusercontent.com/DingoDjango/Less-Rebuff/master/Less%20Rebuff/About/Manifest.xml</manifestUri>
-	<downloadUri>https://github.com/DingoDjango/Less-Rebuff/releases/latest</downloadUri>
+	<identifier>LessRebuffConfigurable</identifier>
+	<version>1.7.0</version>
+	<manifestUri>https://raw.githubusercontent.com/githubcreaker/Less-Rebuff/master/Less%20Rebuff/About/Manifest.xml</manifestUri>
+	<downloadUri>https://github.com/githubcreaker/Less-Rebuff/releases/latest</downloadUri>
 </Manifest>
