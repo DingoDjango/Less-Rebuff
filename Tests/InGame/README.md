@@ -12,7 +12,7 @@ From the repository root:
 Tests/InGame/run.sh
 ```
 
-The game opens in a 1280 × 800 window twice, for about 30 seconds each. To keep the window from coming up, add `--headless`, which skips the six checks that need a window (the settings window opens, and its page draws without an exception, fits, and shows every limit in full):
+The game opens in a 1280 × 800 window twice, for about 30 seconds each. To keep the window from coming up, add `--headless`, which skips the seven checks that need a window (the settings window opens, and its page draws without an exception, fits, shows every limit in full, and still draws when a thought's first stage is null):
 
 ```bash
 Tests/InGame/run.sh --headless
@@ -24,7 +24,7 @@ The script prints every check, then `PASSED` or `FAILED` for each scenario, and 
 
 | Scenario | Checks |
 | --- | --- |
-| `main` | Starts with no settings file. The mod is loaded with its DLL and found all twelve thoughts, with the game's limits; all translation keys exist. The defaults (Less Rebuff) are applied at startup: the newest of three mood penalties replaces the others, a repeat from the same person doesn't stack, and opinion stacks as in the game. Vanilla restores every limit, and mood penalties from three people count in full while three from the same person count less. Less Rebuff + opinion keeps one opinion penalty per person, without removing one about someone else. A custom limit of 3 lets three break-ups stack. The [-] and [+] buttons step through the limits, including a game limit of 0 or no limit, which only another mod would set, and every limit they offer leads back to the game's own. The settings window opens, draws and fits, and every limit fits its space, "no limit" and 0 included. The settings file holds only changed limits, with a limit equal to the game's own saved as vanilla, and loads back; limits below 1 in a hand-edited file load as 1. Leaves the settings file for `reload`. 70 checks (64 with `--headless`) |
+| `main` | Starts with no settings file. The mod is loaded with its DLL and found all twelve thoughts, with the game's limits; all translation keys exist. The defaults (Less Rebuff) are applied at startup: the newest of three mood penalties replaces the others, a repeat from the same person doesn't stack, and opinion stacks as in the game. Vanilla restores every limit, and mood penalties from three people count in full while three from the same person count less. Less Rebuff + opinion keeps one opinion penalty per person, without removing one about someone else. A custom limit of 3 lets three break-ups stack. The [-] and [+] buttons step through the limits, including a game limit of 0 or no limit, which only another mod would set, and every limit they offer leads back to the game's own. Each event's tooltip reads right, also when another mod has changed its thoughts: a null first stage, a `labelSocial`, or no mood thought. The settings window opens, draws and fits, and every limit fits its space, "no limit" and 0 included. The settings file holds only changed limits, with a limit equal to the game's own saved as vanilla, and loads back; limits below 1 in a hand-edited file load as 1. Leaves the settings file for `reload`. 77 checks (70 with `--headless`) |
 | `reload` | Starts with the settings file from `main`: the game applied it at startup, and colonists stack as it says. 21 checks |
 
 ## What it changes, and puts back

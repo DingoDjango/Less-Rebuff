@@ -37,6 +37,7 @@ namespace LRTest
         private float drawnHeight = -1f;
         private string drawException;
         private bool drawFitted, belowOneShown, belowOneFitted;
+        private string nullStageDraw = "not drawn";
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -112,10 +113,12 @@ namespace LRTest
                         Check(drawFitted, "every limit on the settings page fits its space");
                         Check(belowOneShown && belowOneFitted, "with game limits below 1, the page shows \"" + SettingsWindow.LimitText(-1) + "\" and 0, and they fit",
                             "shown " + belowOneShown + ", fitted " + belowOneFitted);
+                        Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws", nullStageDraw);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.vanillaMoodLimit == VanillaMood[Rebuffed] && first.vanillaOpinionLimit == VanillaOpinion[Rebuffed]
-                            && first.moodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.opinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed),
-                            "after that, the real game limits are back and the game still has the settings' limits");
+                            && first.moodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.opinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed)
+                            && first.moodDef.stages[0] != null,
+                            "after that, the real game limits and stages are back and the game still has the settings' limits");
                         PersistenceChecks();
                         step = 9;
                         return;
@@ -168,6 +171,23 @@ namespace LRTest
                     t.vanillaOpinionLimit = vanillaOpinion;
                     Settings.SetMoodLimit(Rebuffed, mood);
                     Settings.SetOpinionLimit(Rebuffed, opinion);
+                }
+
+                // And with a null first stage, which the game allows: the whole page must still draw.
+                ThoughtStage moodStage = t.moodDef.stages[0];
+                try
+                {
+                    t.moodDef.stages[0] = null;
+                    SettingsWindow.Draw(SettingsRect, Settings);
+                    nullStageDraw = "drawn";
+                }
+                catch (Exception e)
+                {
+                    nullStageDraw = "threw " + e.GetType().Name + ": " + e.Message;
+                }
+                finally
+                {
+                    t.moodDef.stages[0] = moodStage;
                 }
             }
             catch (Exception e)
@@ -286,6 +306,89 @@ namespace LRTest
             ClearAll();
 
             LimitStepChecks();
+            EventTipChecks();
+        }
+
+        // Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
+        // labelSocial, which the Social tab shows in place of the label and which names people with {OTHERPAWN_...}; or no
+        // mood thought at all. Each change is put back right after.
+        private void EventTipChecks()
+        {
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            ThoughtDef moodDef = t.moodDef, opinionDef = t.opinionDef;
+            ThoughtStage moodStage = moodDef.stages[0], opinionStage = opinionDef.stages[0];
+            string description = ("LessRebuff_Event_" + t.key + "_Desc").Translate();
+            string moodLabel = moodStage.label.Replace("{0}", "...");
+            string opinionLabel = opinionStage.label.Replace("{0}", "...");
+
+            string[] lines = TipLines(t);
+            Check(lines.Length == 4 && lines[0] == description && lines[1] == "" && lines[2].Quotes(moodLabel) && lines[3].Quotes(opinionLabel),
+                "Rebuffed: the tooltip has the description, a blank line, then the mood and opinion lines", string.Join(" / ", lines));
+
+            try
+            {
+                moodDef.stages[0] = null;
+                lines = TipLines(t);
+            }
+            finally
+            {
+                moodDef.stages[0] = moodStage;
+            }
+            Check(lines.Length == 3 && lines[1] == "" && lines[2].Quotes(opinionLabel),
+                "with a null first mood stage, the tooltip leaves the mood line out and keeps the blank line", string.Join(" / ", lines));
+
+            try
+            {
+                opinionDef.stages[0] = null;
+                lines = TipLines(t);
+            }
+            finally
+            {
+                opinionDef.stages[0] = opinionStage;
+            }
+            Check(lines.Length == 3 && lines[1] == "" && lines[2].Quotes(moodLabel),
+                "with a null first opinion stage, the tooltip leaves the opinion line out", string.Join(" / ", lines));
+
+            try
+            {
+                t.moodDef = null;
+                lines = TipLines(t);
+            }
+            finally
+            {
+                t.moodDef = moodDef;
+            }
+            Check(lines.Length == 3 && lines[1] == "" && lines[2].Quotes(opinionLabel),
+                "with no mood thought, the opinion line still follows a blank line", string.Join(" / ", lines));
+
+            string labelSocial = opinionStage.labelSocial;
+            try
+            {
+                opinionStage.labelSocial = "snubbed by {OTHERPAWN_labelShort}";
+                lines = TipLines(t);
+            }
+            finally
+            {
+                opinionStage.labelSocial = labelSocial;
+            }
+            Check(lines.Length == 4 && lines[3].Quotes("snubbed by ..."),
+                "with a labelSocial, the opinion line shows it, with \"...\" for the person", string.Join(" / ", lines));
+
+            Check(t.moodDef == moodDef && moodDef.stages[0] == moodStage && opinionDef.stages[0] == opinionStage && opinionStage.labelSocial == labelSocial,
+                "after that, the thoughts are as the game loaded them");
+        }
+
+        // The event's tooltip, line by line, or the exception it threw.
+        private static string[] TipLines(RomanceThought t)
+        {
+            try
+            {
+                return SettingsWindow.EventTip(t).Split('\n');
+            }
+            catch (Exception e)
+            {
+                return new[] { "threw " + e.GetType().Name + ": " + e.Message };
+            }
         }
 
         // The settings page's [-] and [+] buttons, also for a game limit below 1, which only another mod would set: 0
@@ -505,5 +608,14 @@ namespace LRTest
             step = 10;
             frames = 0;
         }
+    }
+
+    internal static class TipText
+    {
+        /// <summary>
+        /// Whether a tooltip line quotes the label. Case is ignored: the game capitalizes the start of each sentence
+        /// when it fills in a translated line, which a quoted label is.
+        /// </summary>
+        public static bool Quotes(this string line, string label) => line.IndexOf("\"" + label + "\"", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

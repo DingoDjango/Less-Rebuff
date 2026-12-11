@@ -1,5 +1,6 @@
 using System;
 using System.Text;
+using System.Text.RegularExpressions;
 using RimWorld;
 using UnityEngine;
 using Verse;
@@ -175,24 +176,39 @@ namespace LessRebuff
             TooltipHandler.TipRegion(rect, text);
         }
 
-        /// <summary>The event's description, then its two thoughts as the game defines them.</summary>
-        private static string EventTip(RomanceThought t)
+        /// <summary>
+        /// An event's tooltip: its description, a blank line, then its mood and opinion thoughts as the game defines them.
+        /// A thought that is missing, or whose first stage is, gets no line.
+        /// </summary>
+        public static string EventTip(RomanceThought t)
         {
             StringBuilder tip = new StringBuilder(("LessRebuff_Event_" + t.key + "_Desc").Translate());
-            if (t.moodDef != null && !t.moodDef.stages.NullOrEmpty())
+            string separator = "\n\n";
+            ThoughtStage mood = FirstStage(t.moodDef);
+            if (mood != null)
             {
-                ThoughtStage stage = t.moodDef.stages[0];
-                tip.Append("\n\n").Append("LessRebuff_MoodTip".Translate(StageLabel(stage), stage.baseMoodEffect.ToString("0.#"), t.moodDef.durationDays.ToString("0.#")));
+                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), mood.baseMoodEffect.ToString("0.#"), t.moodDef.durationDays.ToString("0.#")));
+                separator = "\n";
             }
-            if (t.opinionDef != null && !t.opinionDef.stages.NullOrEmpty())
+            ThoughtStage opinion = FirstStage(t.opinionDef);
+            if (opinion != null)
             {
-                ThoughtStage stage = t.opinionDef.stages[0];
-                tip.Append("\n").Append("LessRebuff_OpinionTip".Translate(StageLabel(stage), stage.baseOpinionOffset.ToString("0.#"), t.opinionDef.durationDays.ToString("0.#")));
+                // The Social tab shows a stage's labelSocial when it has one.
+                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#"), t.opinionDef.durationDays.ToString("0.#")));
             }
             return tip.ToString();
         }
 
-        /// <summary>The thought's label, such as "rebuffed by ...", with "..." for the other pawn.</summary>
-        private static string StageLabel(ThoughtStage stage) => (stage.label ?? "").Replace("{0}", "...");
+        /// <summary>
+        /// The stage colonists get: a memory thought's first, unless code forces another. Null if the thought is missing or
+        /// its first stage is null, which the game allows (a colonist with such a thought gets no effect from it).
+        /// </summary>
+        private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
+
+        // A label's placeholders for the people involved: {0} in a label, named ones such as {OTHERPAWN_labelShort} in a labelSocial.
+        private static readonly Regex Placeholder = new Regex(@"\{[^{}]*\}");
+
+        /// <summary>A thought's label, such as "rebuffed by ...", with "..." for each person.</summary>
+        private static string StageLabel(string label) => Placeholder.Replace(label ?? "", "...");
     }
 }
