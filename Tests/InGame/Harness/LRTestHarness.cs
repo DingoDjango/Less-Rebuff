@@ -1,7 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using LessRebuff;
 using RimWorld;
 using UnityEngine;
@@ -40,6 +42,9 @@ namespace LRTest
         private string drawException;
         private bool drawFitted, belowOneShown, belowOneFitted;
         private string nullStageDraw = "not drawn";
+        private long tipsAwayBytes = -1, sixTipsBytes = -1;
+        private int tipsShown = -1;
+        private string tipsDetail = "not drawn";
         private Pawn a, b, c, d;
 
         private static LessRebuffSettings Settings => LessRebuffMod.Settings;
@@ -120,6 +125,10 @@ namespace LRTest
                         Check(belowOneShown && belowOneFitted, "with game limits below 1, the page shows \"" + SettingsWindow.LimitText(-1) + "\" and 0, and they fit",
                             "shown " + belowOneShown + ", fitted " + belowOneFitted);
                         Check(nullStageDraw == "drawn", "with a null first stage, the settings page still draws", nullStageDraw);
+                        Check(tipsAwayBytes >= 0 && tipsAwayBytes < sixTipsBytes,
+                            "with the mouse off the page, drawing it builds no tooltips: it allocates less than the six event tooltips do",
+                            "drawing allocated " + tipsAwayBytes + " bytes, the six tooltips " + sixTipsBytes);
+                        Check(tipsShown == RomanceThoughts.All.Length + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
                         Check(first.vanillaMoodLimit == VanillaMood[Rebuffed] && first.vanillaOpinionLimit == VanillaOpinion[Rebuffed]
                             && first.moodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.opinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed)
@@ -195,12 +204,61 @@ namespace LRTest
                 {
                     t.moodDef.stages[0] = moodStage;
                 }
+
+                TooltipChecks();
             }
             catch (Exception e)
             {
                 drawException = e.ToString();
             }
             drawPending = false;
+        }
+
+        // Tooltips are built only for the cell under the mouse. First with the mouse off the page: drawing it must allocate
+        // less than building the six event tooltips does. Then each event's tooltip, with its text, and the first preset's
+        // must still be offered. This engine takes the mouse position inside the page's GUI group from the real cursor, not
+        // from one set here, so that uses the game's debug view "draw tooltip edges", with which the game, and the page,
+        // offer every tooltip whatever the mouse does. Reads the game's private list of active tooltips, where each is kept
+        // under an id from its text. The mouse position and the debug view are put back after.
+        private void TooltipChecks()
+        {
+            Vector2 mouse = Event.current.mousePosition;
+            bool edges = DebugViewSettings.drawTooltipEdges;
+            try
+            {
+                Event.current.mousePosition = new Vector2(-10000f, -10000f);
+                DebugViewSettings.drawTooltipEdges = false;
+                SettingsWindow.Draw(SettingsRect, Settings);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                SettingsWindow.Draw(SettingsRect, Settings);
+                tipsAwayBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                string[] tips = new string[RomanceThoughts.All.Length];
+                before = GC.GetAllocatedBytesForCurrentThread();
+                for (int i = 0; i < tips.Length; i++)
+                {
+                    tips[i] = SettingsWindow.EventTip(RomanceThoughts.All[i]);
+                }
+                sixTipsBytes = GC.GetAllocatedBytesForCurrentThread() - before;
+                Log.Message(P + "drawing the page with the mouse off it allocated " + tipsAwayBytes + " bytes; building the six event tooltips allocates " + sixTipsBytes);
+
+                int[] ids = tips.Select(tip => new TipSignal(tip).uniqueId)
+                    .Append(new TipSignal("LessRebuff_Preset_Vanilla_Desc".Translate()).uniqueId).ToArray();
+                IDictionary active = (IDictionary)typeof(TooltipHandler).GetField("activeTips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+                foreach (int id in ids)
+                {
+                    active.Remove(id);
+                }
+                DebugViewSettings.drawTooltipEdges = true;
+                SettingsWindow.Draw(SettingsRect, Settings);
+                bool[] shown = ids.Select(id => active.Contains(id)).ToArray();
+                tipsShown = shown.Count(x => x);
+                tipsDetail = "missing: " + string.Join(", ", RomanceThoughts.All.Select(rt => rt.key).Append("the Vanilla preset").Where((name, i) => !shown[i]));
+            }
+            finally
+            {
+                DebugViewSettings.drawTooltipEdges = edges;
+                Event.current.mousePosition = mouse;
+            }
         }
 
         // Checks that hold in both scenarios: the mod is loaded and found the game's thoughts with their vanilla limits.
@@ -263,6 +321,8 @@ namespace LRTest
             // Defaults: Less Rebuff's original behaviour.
             CheckLimits("defaults applied at startup", new[] { 1, 1, 1, 1, 1, 1 }, VanillaOpinion);
             Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff, "the defaults are the Less Rebuff preset");
+            Check(LessRebuffSettings.AllPresets.OrderBy(x => x).SequenceEqual(Enum.GetValues(typeof(LessRebuffSettings.Preset)).Cast<LessRebuffSettings.Preset>().OrderBy(x => x)),
+                "the list of presets the page shows has every preset once", string.Join(", ", LessRebuffSettings.AllPresets));
             for (int i = 0; i < RomanceThoughts.All.Length; i++)
             {
                 ThoughtDef mood = RomanceThoughts.All[i].moodDef;

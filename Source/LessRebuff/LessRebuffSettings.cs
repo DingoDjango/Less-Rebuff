@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Verse;
 
 namespace LessRebuff
@@ -28,6 +29,9 @@ namespace LessRebuff
             /// <summary>Neither mood nor opinion penalties stack.</summary>
             LessRebuffOpinion,
         }
+
+        /// <summary>Every preset, in the order the settings page shows them.</summary>
+        public static readonly IReadOnlyList<Preset> AllPresets = new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion };
 
         // The defaults are the LessRebuff preset, so a player updating from the original mod sees no change. Loading the
         // settings uses them for a limit the file doesn't have, and saving leaves out a limit equal to its default.
@@ -137,8 +141,9 @@ namespace LessRebuff
         public Preset? CurrentPreset()
         {
             RomanceThoughts.FindDefs();
-            foreach (Preset preset in new[] { Preset.Vanilla, Preset.LessRebuff, Preset.LessRebuffOpinion })
+            for (int p = 0; p < AllPresets.Count; p++)
             {
+                Preset preset = AllPresets[p];
                 bool matches = true;
                 for (int i = 0; i < RomanceThoughts.All.Length && matches; i++)
                 {

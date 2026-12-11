@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
 using System.Text.RegularExpressions;
 using RimWorld;
@@ -40,11 +41,13 @@ namespace LessRebuff
             listing.Label("LessRebuff_Intro".Translate());
             listing.Gap(6f);
 
+            // The game draws the page several times a frame, so tooltips are built only for the cell under the mouse, as
+            // TooltipHandler.TipRegionByKey does: building all of them each time was most of the page's work.
             Rect presetRow = listing.GetRect(32f);
-            LessRebuffSettings.Preset[] presets = { LessRebuffSettings.Preset.Vanilla, LessRebuffSettings.Preset.LessRebuff, LessRebuffSettings.Preset.LessRebuffOpinion };
+            IReadOnlyList<LessRebuffSettings.Preset> presets = LessRebuffSettings.AllPresets;
             const float gap = 10f;
-            float buttonWidth = (presetRow.width - gap * (presets.Length - 1)) / presets.Length;
-            for (int p = 0; p < presets.Length; p++)
+            float buttonWidth = (presetRow.width - gap * (presets.Count - 1)) / presets.Count;
+            for (int p = 0; p < presets.Count; p++)
             {
                 Rect button = new Rect(presetRow.x + p * (buttonWidth + gap), presetRow.y, buttonWidth, presetRow.height);
                 string key = PresetKey(presets[p]);
@@ -53,7 +56,7 @@ namespace LessRebuff
                     settings.ApplyPreset(presets[p]);
                     changed = true;
                 }
-                TooltipHandler.TipRegion(button, (key + "_Desc").Translate());
+                TooltipHandler.TipRegionByKey(button, key + "_Desc");
             }
             LessRebuffSettings.Preset? current = settings.CurrentPreset();
             listing.Gap(4f);
@@ -67,8 +70,8 @@ namespace LessRebuff
             Widgets.Label(moodColumn, "LessRebuff_ColumnMood".Translate());
             Widgets.Label(opinionColumn, "LessRebuff_ColumnOpinion".Translate());
             Text.Anchor = TextAnchor.UpperLeft;
-            TooltipHandler.TipRegion(moodColumn, "LessRebuff_ColumnMood_Desc".Translate());
-            TooltipHandler.TipRegion(opinionColumn, "LessRebuff_ColumnOpinion_Desc".Translate());
+            TooltipHandler.TipRegionByKey(moodColumn, "LessRebuff_ColumnMood_Desc");
+            TooltipHandler.TipRegionByKey(opinionColumn, "LessRebuff_ColumnOpinion_Desc");
 
             // Room for the widest limit text, which is "no limit" in English.
             float numberWidth = Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f);
@@ -82,7 +85,10 @@ namespace LessRebuff
                 Text.Anchor = TextAnchor.MiddleLeft;
                 Widgets.Label(eventColumn, ("LessRebuff_Event_" + t.key).Translate());
                 Text.Anchor = TextAnchor.UpperLeft;
-                TooltipHandler.TipRegion(eventColumn, EventTip(t));
+                if (Mouse.IsOver(eventColumn) || DebugViewSettings.drawTooltipEdges)
+                {
+                    TooltipHandler.TipRegion(eventColumn, EventTip(t));
+                }
                 if (LimitCell(moodColumn, numberWidth, t.moodDef != null, settings.MoodLimit(i), t.vanillaMoodLimit, out int mood))
                 {
                     settings.SetMoodLimit(i, mood);
