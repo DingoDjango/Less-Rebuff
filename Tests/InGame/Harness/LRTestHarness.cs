@@ -26,7 +26,8 @@ namespace LRTest
         // The game's own limits in RimWorld 1.7, indexed like RomanceThoughts.All.
         private static readonly int[] VanillaMood = { 5, 5, 2, 2, 2, 5 };
         private static readonly int[] VanillaOpinion = { 5, 5, 1, 1, 1, 1 };
-        private const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2;
+        // The thoughts the tests pick out, by their index in RomanceThoughts.All; StartupChecks checks they still match.
+        private const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2, Divorced = 4;
 
         // Dialog_ModSettings: a 900 x 700 window with an 18 margin gives the mod 864 x 584 below its title.
         private static readonly Rect SettingsRect = new Rect(0f, 40f, 864f, 584f);
@@ -358,7 +359,7 @@ namespace LRTest
             bool edges = DebugViewSettings.drawTooltipEdges;
             try
             {
-                Settings.SetMoodLimit(0, 3);
+                Settings.SetMoodLimit(Rebuffed, 3);
                 Event.current.mousePosition = new Vector2(-10000f, -10000f);
                 DebugViewSettings.drawTooltipEdges = false;
                 longBaseHeight = Settings.CurrentPreset() == null ? SettingsWindow.Draw(SettingsRect, Settings) : -3f;
@@ -465,6 +466,13 @@ namespace LRTest
             {
                 throw new Exception("add the game's own limits for each new thought to VanillaMood and VanillaOpinion");
             }
+
+            // Each index the tests name is that of the thought with the same key, so a reordered list can't make a check
+            // test the wrong thought.
+            (int index, string key)[] named = { (Rebuffed, nameof(Rebuffed)), (HadToRebuff, nameof(HadToRebuff)), (BrokeUp, nameof(BrokeUp)), (Divorced, nameof(Divorced)) };
+            string[] misnamed = named.Where(n => n.index >= RomanceThoughts.All.Count || RomanceThoughts.All[n.index].key != n.key)
+                .Select(n => n.key + " = " + n.index + (n.index < RomanceThoughts.All.Count ? ", which is " + RomanceThoughts.All[n.index].key : "")).ToArray();
+            Check(misnamed.Length == 0, "the thought indexes the tests name match the mod's thoughts", "wrong: " + string.Join("; ", misnamed));
 
             // New settings, as for a player without a settings file: a limit for every thought, at the defaults.
             try
@@ -828,8 +836,8 @@ namespace LRTest
             // A hand-edited limit below 1 loads as 1, not as a limit that would drop the thought at once.
             File.WriteAllText(path, xml.Replace("</ModSettings>", "<opinion_HadToRebuff>-5</opinion_HadToRebuff><mood_Divorced>0</mood_Divorced></ModSettings>"));
             LessRebuffSettings edited = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
-            Check(edited.OpinionLimit(HadToRebuff) == 1 && edited.MoodLimit(4) == 1, "limits below 1 in the file load as 1",
-                "opinion " + edited.OpinionLimit(HadToRebuff) + ", mood " + edited.MoodLimit(4));
+            Check(edited.OpinionLimit(HadToRebuff) == 1 && edited.MoodLimit(Divorced) == 1, "limits below 1 in the file load as 1",
+                "opinion " + edited.OpinionLimit(HadToRebuff) + ", mood " + edited.MoodLimit(Divorced));
             File.WriteAllText(path, xml);
         }
 

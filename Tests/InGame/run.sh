@@ -37,7 +37,9 @@ done
 [ -x "$GAME" ] || die "RimWorld 1.7 was not found at $GAME; set RIMWORLD_DIR."
 [ -d "$MODS" ] || die "RimWorld's Mods folder was not found at $MODS."
 [ -d "$LOG_DIR" ] || die "RimWorld's log folder was not found at $LOG_DIR; set LOG_DIR."
-command -v timeout >/dev/null || die "GNU timeout is needed: brew install coreutils"
+# Recent macOS has its own timeout. GNU's, from coreutils, also works; some installs name it gtimeout, as MacPorts does.
+TIMEOUT_BIN=$(command -v timeout || command -v gtimeout) ||
+  die "timeout was not found. Recent macOS has its own; on older versions, install GNU's: brew install coreutils"
 if pgrep -x RimWorld >/dev/null; then
   die "RimWorld is running; quit it first."
 fi
@@ -49,6 +51,8 @@ done
 
 # Any other copy of the mod in Mods, such as the one the build's DeployToRimWorld option makes, has the test copy's
 # packageId: the game would load only one of the two and log an error. Those are moved aside for the run.
+# A Workshop copy can stay: the game adds _steam to its packageId, finds the local copy first for -mod=, and loads only
+# the mods -mod= lists.
 to_park=()
 for about in "$MODS"/*/About/About.xml; do
   [ -f "$about" ] || continue
@@ -166,7 +170,7 @@ for scenario in "${SCENARIOS[@]}"; do
   fi
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog.
-  timeout -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
+  "$TIMEOUT_BIN" -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
     -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
