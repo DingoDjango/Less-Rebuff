@@ -44,8 +44,8 @@ namespace LessRebuff
         {
             ArgumentNullException.ThrowIfNull(settings);
             // The page draws from the game's defaults, and it and the game's widgets set the text alignment, color, font
-            // and word wrap as they go. The caller's are put back after, also if anything throws: the game's window catches
-            // the exception, but would leave them for everything it draws next.
+            // and word wrap as they go. Whatever the caller had set is put back afterward, also if anything throws: the game's
+            // window catches the exception, but would leave the page's settings for everything it draws next.
             TextAnchor anchor = Text.Anchor;
             Color color = GUI.color;
             GameFont font = Text.Font;
@@ -356,7 +356,10 @@ namespace LessRebuff
         /// </summary>
         private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
 
-        // A label's placeholders for the people involved: {0} in a label, named ones such as `{OTHERPAWN_labelShort}` in a `labelSocial`.
+        /// <summary>
+        /// A label's placeholders for the people involved: <c>{0}</c> in a label, named ones such as <c>{OTHERPAWN_labelShort}</c>
+        /// in a <c>labelSocial</c>.
+        /// </summary>
         private static readonly Regex Placeholder = new Regex(@"\{[^{}]*\}");
 
         /// <summary>A thought's label, such as "rebuffed by ...", with "..." for each person.</summary>

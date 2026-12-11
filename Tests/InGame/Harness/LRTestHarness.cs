@@ -646,9 +646,11 @@ namespace LRTest
                 "Apply: " + apply + ", Draw: " + draw + ", EventTip: " + tip + "; limits " + before + " then " + after);
         }
 
-        // Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
-        // `labelSocial`, which the Social tab shows in place of the label and which names people with `{OTHERPAWN_...}`; or no
-        // mood thought at all. Each change is put back right after.
+        /// <summary>
+        /// Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
+        /// <c>labelSocial</c>, which the Social tab shows in place of the label and which names people with
+        /// <c>{OTHERPAWN_...}</c>; or no mood thought at all. Each change is put back right after.
+        /// </summary>
         private void EventTipChecks()
         {
             RomanceThought t = RomanceThoughts.All[Rebuffed];
