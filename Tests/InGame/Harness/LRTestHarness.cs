@@ -46,6 +46,7 @@ namespace LRTest
         private int tipsShown = -1;
         private string tipsDetail = "not drawn";
         private bool stateKept;
+        private string shotPath;
         private string stateDetail = "not drawn";
         private Pawn a, b, c, d;
 
@@ -100,13 +101,25 @@ namespace LRTest
                         }
                         return;
                     case 1:
+                        // The default settings, so the screenshot below shows the same page each run. With them, no mood
+                        // row's [-] can lower its limit of 1, while its [+] can raise it.
+                        Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+                        RomanceThoughts.Apply(Settings);
                         dialog = new Dialog_ModSettings(LoadedModManager.GetMod<LessRebuffMod>());
                         Find.WindowStack.Add(dialog);
                         frames = 0;
                         step = 2;
                         return;
                     case 2:
-                        if (++frames < 30)
+                        // A screenshot of the window for a person to look at, such as how buttons that can't change a
+                        // limit look, which no check here can see. run.sh asks for it with -lrtestshots=<folder>.
+                        if (++frames == 20 && GenCommandLine.TryGetCommandLineArg("lrtestshots", out string shots))
+                        {
+                            shotPath = Path.Combine(shots, "settings-window.png");
+                            ScreenCapture.CaptureScreenshot(shotPath);
+                            Log.Message(P + "screenshot of the settings window: " + shotPath);
+                        }
+                        if (frames < 30)
                         {
                             return;
                         }
@@ -119,6 +132,10 @@ namespace LRTest
                         if (drawPending)
                         {
                             return;
+                        }
+                        if (shotPath != null)
+                        {
+                            Check(File.Exists(shotPath), "the screenshot of the settings window was saved", shotPath);
                         }
                         Check(drawException == null, "the settings page draws without an exception", drawException);
                         Check(drawnHeight > 0f && drawnHeight <= SettingsRect.height, "the settings page fits the settings window",

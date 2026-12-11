@@ -64,6 +64,7 @@ dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -no
 
 # Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end.
 mkdir -p "$BACKUP" "$RESULTS"
+rm -f "$RESULTS/settings-window.png"
 for f in Player.log Player-prev.log; do
   if [ -e "$LOG_DIR/$f" ]; then
     cp -p "$LOG_DIR/$f" "$BACKUP/$f"
@@ -166,7 +167,7 @@ for scenario in "${SCENARIOS[@]}"; do
   set +e
   # -NoCrashDialog: a crash ends the game instead of waiting for someone to close a dialog.
   timeout -k 10 "$TIMEOUT" "$GAME" ${start_arg[@]+"${start_arg[@]}"} -NoCrashDialog ${window_arg[@]+"${window_arg[@]}"} -savedatafolder="$WORK/savedata" \
-    -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" \
+    -mod="githubcreaker.LessRebuff,lrtest.harness" -lrtest="$scenario" -lrtestrun="$run_id" -lrtestshots="$RESULTS" \
     >"$RESULTS/stdout-$scenario.txt" 2>&1
   game_status=$?
   set -e
@@ -213,4 +214,8 @@ done
 
 echo
 echo "Logs: $RESULTS"
+# main saves one with a window, for a person to look at.
+if [ -f "$RESULTS/settings-window.png" ]; then
+  echo "Screenshot of the settings window: $RESULTS/settings-window.png"
+fi
 exit "$failed"

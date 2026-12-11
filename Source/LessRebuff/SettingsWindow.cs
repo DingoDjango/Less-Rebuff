@@ -175,11 +175,11 @@ namespace LessRebuff
             // The game's own limit may be below 1, set by another mod; StepLimit says where the page offers it.
             int down = LessRebuffSettings.StepLimit(limit, vanilla, -1);
             int up = LessRebuffSettings.StepLimit(limit, vanilla, 1);
-            if (Widgets.ButtonText(minus, "-", active: down != limit))
+            if (StepButton(minus, "-", down != limit))
             {
                 newLimit = down;
             }
-            if (Widgets.ButtonText(plus, "+", active: up != limit))
+            if (StepButton(plus, "+", up != limit))
             {
                 newLimit = up;
             }
@@ -195,6 +195,29 @@ namespace LessRebuff
         }
 
         /// <summary>A one-line label, cut short with "..." (the whole text in a tooltip) if it is too wide.</summary>
+        /// <summary>
+        /// A [-] or [+] button, which is inactive where it can't change the limit. The game's own button, given
+        /// active: false, only ignores the click: it still looks, lights up and sounds like an active one. So an inactive
+        /// one is drawn here instead, dimmed with the colour of the game's disabled checkboxes, without any response to
+        /// the mouse.
+        /// </summary>
+        private static bool StepButton(Rect rect, string label, bool active)
+        {
+            if (active)
+            {
+                return Widgets.ButtonText(rect, label);
+            }
+            Color color = GUI.color;
+            TextAnchor anchor = Text.Anchor;
+            GUI.color = Widgets.InactiveColor;
+            Widgets.DrawAtlas(rect, Widgets.ButtonBGAtlas);
+            Text.Anchor = TextAnchor.MiddleCenter;
+            Widgets.Label(rect, label);
+            Text.Anchor = anchor;
+            GUI.color = color;
+            return false;
+        }
+
         private static void FittedLabel(Rect rect, string text)
         {
             if (Text.CalcSize(text).x <= rect.width)
