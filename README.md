@@ -63,6 +63,21 @@ The copy mirrors the `Less Rebuff` folder, so it holds only the mod's files. Aft
 
 `Tests/InGame/run.sh` builds the mod and runs it in RimWorld 1.7, unattended, and reports each check. It covers the defaults, every preset, real stacking with generated colonists, the settings page and saving and loading the settings. See [Tests/InGame/README.md](Tests/InGame/README.md).
 
+## Checking the docs
+
+[rumdl](https://github.com/rvben/rumdl) checks the Markdown's formatting. [Vale](https://vale.sh) checks the spelling and wording of the Markdown docs, the mod's name and description in `About/About.xml`, the strings in `Languages`, any text players see in `Defs` and the comments in the C# code. Install both (`brew install rumdl vale` on macOS), then run, from the repository root:
+
+```bash
+rumdl check .
+python3 .vale/lint.py
+```
+
+rumdl's settings are in `.rumdl.toml`: its default rules except line length, as each paragraph and list item is kept on one line. `rumdl fmt` fixes what it can.
+
+With no arguments, `.vale/lint.py` checks every Markdown, XML and C# file in the repository, new ones not yet added to git included, except what git ignores; name files to check only those. It prints one line per alert, `file:line:column: level: rule: message`, and exits 1 if any alert is an error. It needs Python 3 and no packages. The script reads the C# comments itself, because Vale on its own skips the rest of a line after a `<see/>` or `<paramref/>` tag and all of `<param>` and `<returns>`. On Markdown and XML files, plain `vale` (`vale README.md`) works the same. For XML, Vale runs `xsltproc`, which macOS includes.
+
+Vale's settings are in `.vale.ini`, based on those of [`rimworld-same-room-lovin`](https://github.com/githubcreaker/rimworld-same-room-lovin). They use Vale's built-in rules and one of this repository's own, in `.vale/styles/LessRebuff`: quotes are straight. Nothing is downloaded, so don't run `vale sync`. Add words Vale doesn't know to `.vale/styles/config/vocabularies/LessRebuff/accept.txt`, one per line. Vale then also holds the text to the case written there, so `GitHub` in that list flags `github` in the docs. Mark code names as code instead: backticks in Markdown and `//` comments, `<c>` in `///` doc comments.
+
 ## Credits
 
-- Original mod by KapTaiN_KaVerN and Dingo: https://github.com/DingoDjango/Less-Rebuff
+- Original mod by KapTaiN_KaVerN and Dingo: <https://github.com/DingoDjango/Less-Rebuff>

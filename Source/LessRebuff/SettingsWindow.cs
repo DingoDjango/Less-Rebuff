@@ -318,7 +318,7 @@ namespace LessRebuff
             ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
-                // The Social tab shows a stage's labelSocial when it has one.
+                // The Social tab shows a stage's `labelSocial` when it has one.
                 tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#"), t.OpinionDef.durationDays.ToString("0.#")));
             }
             return tip.ToString();
@@ -330,7 +330,7 @@ namespace LessRebuff
         /// </summary>
         private static ThoughtStage FirstStage(ThoughtDef def) => def == null || def.stages.NullOrEmpty() ? null : def.stages[0];
 
-        // A label's placeholders for the people involved: {0} in a label, named ones such as {OTHERPAWN_labelShort} in a labelSocial.
+        // A label's placeholders for the people involved: {0} in a label, named ones such as `{OTHERPAWN_labelShort}` in a `labelSocial`.
         private static readonly Regex Placeholder = new Regex(@"\{[^{}]*\}");
 
         /// <summary>A thought's label, such as "rebuffed by ...", with "..." for each person.</summary>

@@ -1,0 +1,12 @@
+[A-Za-z]'s
+[Dd]efs?
+[Pp]reset's
+decompiled
+DLCs?
+DLLs
+GitHub
+nerfs?
+RimWorld
+rumdl('s)?
+URLs
+Waylith

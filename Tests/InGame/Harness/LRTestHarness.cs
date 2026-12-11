@@ -584,7 +584,7 @@ namespace LRTest
         }
 
         // Each event's tooltip, also for thoughts another mod might change: a null first stage, which the game allows; a
-        // labelSocial, which the Social tab shows in place of the label and which names people with {OTHERPAWN_...}; or no
+        // `labelSocial`, which the Social tab shows in place of the label and which names people with `{OTHERPAWN_...}`; or no
         // mood thought at all. Each change is put back right after.
         private void EventTipChecks()
         {

@@ -1,0 +1,7 @@
+# The docs and comments use straight quotes and apostrophes throughout.
+extends: existence
+message: "Use a straight quote or apostrophe instead of '%s'."
+level: warning
+nonword: true
+tokens:
+  - '[‘’“”]'
