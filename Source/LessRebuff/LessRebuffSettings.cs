@@ -47,7 +47,7 @@ namespace LessRebuff
         // RomanceThoughts.All is built from names alone, so this is safe at any time: the game's defs are looked up later.
         private static int[] Filled(int limit)
         {
-            int[] limits = new int[RomanceThoughts.All.Length];
+            int[] limits = new int[RomanceThoughts.All.Count];
             Array.Fill(limits, limit);
             return limits;
         }
@@ -56,14 +56,14 @@ namespace LessRebuff
         public int MoodLimit(int i)
         {
             RomanceThoughts.FindDefs();
-            return moodLimits[i] == Vanilla ? RomanceThoughts.All[i].vanillaMoodLimit : moodLimits[i];
+            return moodLimits[i] == Vanilla ? RomanceThoughts.All[i].VanillaMoodLimit : moodLimits[i];
         }
 
         /// <summary>The per-person opinion limit in effect for <see cref="RomanceThoughts.All"/>[i].</summary>
         public int OpinionLimit(int i)
         {
             RomanceThoughts.FindDefs();
-            return opinionLimits[i] == Vanilla ? RomanceThoughts.All[i].vanillaOpinionLimit : opinionLimits[i];
+            return opinionLimits[i] == Vanilla ? RomanceThoughts.All[i].VanillaOpinionLimit : opinionLimits[i];
         }
 
         /// <summary>
@@ -74,14 +74,14 @@ namespace LessRebuff
         public void SetMoodLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            moodLimits[i] = limit == RomanceThoughts.All[i].vanillaMoodLimit ? Vanilla : Sanitized(limit);
+            moodLimits[i] = limit == RomanceThoughts.All[i].VanillaMoodLimit ? Vanilla : Sanitized(limit);
         }
 
         /// <summary>Sets the per-person opinion limit for <see cref="RomanceThoughts.All"/>[i], as <see cref="SetMoodLimit"/> does.</summary>
         public void SetOpinionLimit(int i, int limit)
         {
             RomanceThoughts.FindDefs();
-            opinionLimits[i] = limit == RomanceThoughts.All[i].vanillaOpinionLimit ? Vanilla : Sanitized(limit);
+            opinionLimits[i] = limit == RomanceThoughts.All[i].VanillaOpinionLimit ? Vanilla : Sanitized(limit);
         }
 
         /// <summary>
@@ -90,7 +90,7 @@ namespace LessRebuff
         /// </summary>
         public void ApplyPreset(Preset preset)
         {
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
                 moodLimits[i] = preset == Preset.Vanilla ? Vanilla : 1;
                 opinionLimits[i] = preset == Preset.LessRebuffOpinion ? 1 : Vanilla;
@@ -145,12 +145,12 @@ namespace LessRebuff
             {
                 Preset preset = AllPresets[p];
                 bool matches = true;
-                for (int i = 0; i < RomanceThoughts.All.Length && matches; i++)
+                for (int i = 0; i < RomanceThoughts.All.Count && matches; i++)
                 {
                     RomanceThought t = RomanceThoughts.All[i];
-                    int mood = preset == Preset.Vanilla ? t.vanillaMoodLimit : 1;
-                    int opinion = preset == Preset.LessRebuffOpinion ? 1 : t.vanillaOpinionLimit;
-                    matches = (t.moodDef == null || MoodLimit(i) == mood) && (t.opinionDef == null || OpinionLimit(i) == opinion);
+                    int mood = preset == Preset.Vanilla ? t.VanillaMoodLimit : 1;
+                    int opinion = preset == Preset.LessRebuffOpinion ? 1 : t.VanillaOpinionLimit;
+                    matches = (t.MoodDef == null || MoodLimit(i) == mood) && (t.OpinionDef == null || OpinionLimit(i) == opinion);
                 }
                 if (matches)
                 {
@@ -164,7 +164,7 @@ namespace LessRebuff
         {
             base.ExposeData();
             // Only limits that differ from the defaults are written.
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
                 string key = RomanceThoughts.All[i].key;
                 Scribe_Values.Look(ref moodLimits[i], "mood_" + key, DefaultMoodLimit);

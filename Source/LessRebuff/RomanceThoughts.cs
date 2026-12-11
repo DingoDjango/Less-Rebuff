@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using RimWorld;
 using Verse;
 
@@ -15,17 +16,19 @@ namespace LessRebuff
         public readonly string moodDefName;
         public readonly string opinionDefName;
 
+        // The next four are set by RomanceThoughts.FindDefs on each load; other code can only read them.
+
         /// <summary>The mood thought, found once the game has loaded its defs; null if the game has none.</summary>
-        public ThoughtDef moodDef;
+        public ThoughtDef MoodDef { get; internal set; }
 
         /// <summary>The opinion thought, found once the game has loaded its defs; null if the game has none.</summary>
-        public ThoughtDef opinionDef;
+        public ThoughtDef OpinionDef { get; internal set; }
 
         /// <summary>The mood thought's <see cref="ThoughtDef.stackLimit"/> as the game loaded it.</summary>
-        public int vanillaMoodLimit;
+        public int VanillaMoodLimit { get; internal set; }
 
         /// <summary>The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> as the game loaded it.</summary>
-        public int vanillaOpinionLimit;
+        public int VanillaOpinionLimit { get; internal set; }
 
         public RomanceThought(string key, string moodDefName, string opinionDefName)
         {
@@ -48,7 +51,8 @@ namespace LessRebuff
     /// </remarks>
     public static class RomanceThoughts
     {
-        public static readonly RomanceThought[] All =
+        /// <summary>The events, in the order of the settings page; a limit's index in the settings is its index here.</summary>
+        public static readonly IReadOnlyList<RomanceThought> All = new[]
         {
             new RomanceThought("Rebuffed", "RebuffedMyRomanceAttemptMood", "RebuffedMyRomanceAttempt"),
             new RomanceThought("HadToRebuff", "FailedRomanceAttemptOnMeLowOpinionMood", "FailedRomanceAttemptOnMe"),
@@ -74,19 +78,19 @@ namespace LessRebuff
             defsFound = true;
             foreach (RomanceThought t in All)
             {
-                t.moodDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.moodDefName);
-                t.opinionDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.opinionDefName);
-                if (t.moodDef != null)
+                t.MoodDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.moodDefName);
+                t.OpinionDef = DefDatabase<ThoughtDef>.GetNamedSilentFail(t.opinionDefName);
+                if (t.MoodDef != null)
                 {
-                    t.vanillaMoodLimit = t.moodDef.stackLimit;
+                    t.VanillaMoodLimit = t.MoodDef.stackLimit;
                 }
                 else
                 {
                     Log.Warning("[Less Rebuff] The game has no thought " + t.moodDefName + ", so its mood setting does nothing.");
                 }
-                if (t.opinionDef != null)
+                if (t.OpinionDef != null)
                 {
-                    t.vanillaOpinionLimit = t.opinionDef.stackLimitForSameOtherPawn;
+                    t.VanillaOpinionLimit = t.OpinionDef.stackLimitForSameOtherPawn;
                 }
                 else
                 {
@@ -114,16 +118,16 @@ namespace LessRebuff
         public static void Apply(LessRebuffSettings settings)
         {
             FindDefs();
-            for (int i = 0; i < All.Length; i++)
+            for (int i = 0; i < All.Count; i++)
             {
                 RomanceThought t = All[i];
-                if (t.moodDef != null)
+                if (t.MoodDef != null)
                 {
-                    t.moodDef.stackLimit = settings.MoodLimit(i);
+                    t.MoodDef.stackLimit = settings.MoodLimit(i);
                 }
-                if (t.opinionDef != null)
+                if (t.OpinionDef != null)
                 {
-                    t.opinionDef.stackLimitForSameOtherPawn = settings.OpinionLimit(i);
+                    t.OpinionDef.stackLimitForSameOtherPawn = settings.OpinionLimit(i);
                 }
             }
         }

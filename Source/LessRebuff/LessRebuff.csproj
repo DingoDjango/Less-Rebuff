@@ -27,6 +27,14 @@
   </PropertyGroup>
 
   <!--
+    The in-game test harness (Tests/InGame) may set what other code can only read, such as a thought's recorded game
+    limits, to act as another mod changing them.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LRTestHarness" />
+  </ItemGroup>
+
+  <!--
     Folder holding RimWorld 1.7's Assembly-CSharp.dll and UnityStubs.dll.
     Override with: dotnet build -p:RimWorldManagedDir="/path/to/folder"
   -->

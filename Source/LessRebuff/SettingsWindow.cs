@@ -114,7 +114,7 @@ namespace LessRebuff
             // Room for the widest limit text, which is "no limit" in English.
             float numberWidth = Math.Max(NumberWidth, Text.CalcSize(LimitText(-1)).x + 8f);
 
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
                 RomanceThought t = RomanceThoughts.All[i];
                 Rect row = listing.GetRect(RowHeight);
@@ -128,12 +128,12 @@ namespace LessRebuff
                 {
                     TooltipHandler.TipRegion(eventColumn, WithFullText(eventName, nameFits, EventTip(t)));
                 }
-                if (LimitCell(moodColumn, numberWidth, t.moodDef != null, settings.MoodLimit(i), t.vanillaMoodLimit, out int mood))
+                if (LimitCell(moodColumn, numberWidth, t.MoodDef != null, settings.MoodLimit(i), t.VanillaMoodLimit, out int mood))
                 {
                     settings.SetMoodLimit(i, mood);
                     changed = true;
                 }
-                if (LimitCell(opinionColumn, numberWidth, t.opinionDef != null, settings.OpinionLimit(i), t.vanillaOpinionLimit, out int opinion))
+                if (LimitCell(opinionColumn, numberWidth, t.OpinionDef != null, settings.OpinionLimit(i), t.VanillaOpinionLimit, out int opinion))
                 {
                     settings.SetOpinionLimit(i, opinion);
                     changed = true;
@@ -309,17 +309,17 @@ namespace LessRebuff
         {
             StringBuilder tip = new StringBuilder(("LessRebuff_Event_" + t.key + "_Desc").Translate());
             string separator = "\n\n";
-            ThoughtStage mood = FirstStage(t.moodDef);
+            ThoughtStage mood = FirstStage(t.MoodDef);
             if (mood != null)
             {
-                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), mood.baseMoodEffect.ToString("0.#"), t.moodDef.durationDays.ToString("0.#")));
+                tip.Append(separator).Append("LessRebuff_MoodTip".Translate(StageLabel(mood.label), mood.baseMoodEffect.ToString("0.#"), t.MoodDef.durationDays.ToString("0.#")));
                 separator = "\n";
             }
-            ThoughtStage opinion = FirstStage(t.opinionDef);
+            ThoughtStage opinion = FirstStage(t.OpinionDef);
             if (opinion != null)
             {
                 // The Social tab shows a stage's labelSocial when it has one.
-                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#"), t.opinionDef.durationDays.ToString("0.#")));
+                tip.Append(separator).Append("LessRebuff_OpinionTip".Translate(StageLabel(opinion.labelSocial ?? opinion.label), opinion.baseOpinionOffset.ToString("0.#"), t.OpinionDef.durationDays.ToString("0.#")));
             }
             return tip.ToString();
         }

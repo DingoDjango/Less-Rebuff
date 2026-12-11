@@ -179,11 +179,11 @@ namespace LRTest
                         Check(longTips == longTexts, "each of the " + longTexts + " shortened texts has a tooltip that starts with its full text", longDetail);
                         Check(longRestored, "after that, the page's texts are the language's own again");
                         Check(stateKept, "drawn with another text alignment, colour and font, the page looks the same and puts them back", stateDetail);
-                        Check(tipsShown == RomanceThoughts.All.Length + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
+                        Check(tipsShown == RomanceThoughts.All.Count + 1, "the page still offers each event's tooltip, with its text, and the first preset's", tipsDetail);
                         RomanceThought first = RomanceThoughts.All[Rebuffed];
-                        Check(first.vanillaMoodLimit == VanillaMood[Rebuffed] && first.vanillaOpinionLimit == VanillaOpinion[Rebuffed]
-                            && first.moodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.opinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed)
-                            && first.moodDef.stages[0] != null,
+                        Check(first.VanillaMoodLimit == VanillaMood[Rebuffed] && first.VanillaOpinionLimit == VanillaOpinion[Rebuffed]
+                            && first.MoodDef.stackLimit == Settings.MoodLimit(Rebuffed) && first.OpinionDef.stackLimitForSameOtherPawn == Settings.OpinionLimit(Rebuffed)
+                            && first.MoodDef.stages[0] != null,
                             "after that, the real game limits and stages are back and the game still has the settings' limits");
                         PersistenceChecks();
                         step = 9;
@@ -220,11 +220,11 @@ namespace LRTest
                 // opinion. Nothing is clicked, so the page doesn't apply them to the game. Everything is put back after.
                 RomanceThought t = RomanceThoughts.All[Rebuffed];
                 int mood = Settings.MoodLimit(Rebuffed), opinion = Settings.OpinionLimit(Rebuffed);
-                int vanillaMood = t.vanillaMoodLimit, vanillaOpinion = t.vanillaOpinionLimit;
+                int vanillaMood = t.VanillaMoodLimit, vanillaOpinion = t.VanillaOpinionLimit;
                 try
                 {
-                    t.vanillaMoodLimit = -1;
-                    t.vanillaOpinionLimit = 0;
+                    t.VanillaMoodLimit = -1;
+                    t.VanillaOpinionLimit = 0;
                     Settings.SetMoodLimit(Rebuffed, -1);
                     Settings.SetOpinionLimit(Rebuffed, 0);
                     belowOneShown = Settings.MoodLimit(Rebuffed) == -1 && Settings.OpinionLimit(Rebuffed) == 0;
@@ -233,17 +233,17 @@ namespace LRTest
                 }
                 finally
                 {
-                    t.vanillaMoodLimit = vanillaMood;
-                    t.vanillaOpinionLimit = vanillaOpinion;
+                    t.VanillaMoodLimit = vanillaMood;
+                    t.VanillaOpinionLimit = vanillaOpinion;
                     Settings.SetMoodLimit(Rebuffed, mood);
                     Settings.SetOpinionLimit(Rebuffed, opinion);
                 }
 
                 // And with a null first stage, which the game allows: the whole page must still draw.
-                ThoughtStage moodStage = t.moodDef.stages[0];
+                ThoughtStage moodStage = t.MoodDef.stages[0];
                 try
                 {
-                    t.moodDef.stages[0] = null;
+                    t.MoodDef.stages[0] = null;
                     SettingsWindow.Draw(SettingsRect, Settings);
                     nullStageDraw = "drawn";
                 }
@@ -253,7 +253,7 @@ namespace LRTest
                 }
                 finally
                 {
-                    t.moodDef.stages[0] = moodStage;
+                    t.MoodDef.stages[0] = moodStage;
                 }
 
                 TooltipChecks();
@@ -285,7 +285,7 @@ namespace LRTest
                 long before = GC.GetAllocatedBytesForCurrentThread();
                 SettingsWindow.Draw(SettingsRect, Settings);
                 tipsAwayBytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                string[] tips = new string[RomanceThoughts.All.Length];
+                string[] tips = new string[RomanceThoughts.All.Count];
                 before = GC.GetAllocatedBytesForCurrentThread();
                 for (int i = 0; i < tips.Length; i++)
                 {
@@ -445,9 +445,22 @@ namespace LRTest
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "LessRebuff"), "the game loaded LessRebuff.dll");
             Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup, though the harness asked for the thoughts before the game loaded them");
 
+            // Another mod can't change the mod's state by accident: no public type declares a public field that can be
+            // written, a public setter, or a public array, whose items could be replaced. Enums are left out, as their
+            // value field is public. The harness itself sets some of these through InternalsVisibleTo.
+            Assembly lessRebuff = mod.assemblies.loadedAssemblies.First(x => x.GetName().Name == "LessRebuff");
+            const BindingFlags declared = BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+            string[] writable = lessRebuff.GetExportedTypes().Where(type => !type.IsEnum).SelectMany(type =>
+                type.GetFields(declared).Where(f => (!f.IsInitOnly && !f.IsLiteral) || f.FieldType.IsArray).Select(f => type.Name + "." + f.Name)
+                    .Concat(type.GetProperties(declared).Where(p => (p.SetMethod != null && p.SetMethod.IsPublic) || p.PropertyType.IsArray)
+                        .Select(p => type.Name + "." + p.Name)))
+                .ToArray();
+            Check(writable.Length == 0, "the mod's public types expose no state that other code can change: no writable public field, public setter or public array",
+                "writable: " + string.Join(", ", writable));
+
             // The game's own limits below are listed per thought, so a thought added to the mod needs its limits here.
-            if (!Check(VanillaMood.Length == RomanceThoughts.All.Length && VanillaOpinion.Length == RomanceThoughts.All.Length,
-                "the tests list the game's own limits for each of the mod's " + RomanceThoughts.All.Length + " thoughts",
+            if (!Check(VanillaMood.Length == RomanceThoughts.All.Count && VanillaOpinion.Length == RomanceThoughts.All.Count,
+                "the tests list the game's own limits for each of the mod's " + RomanceThoughts.All.Count + " thoughts",
                 VanillaMood.Length + " mood and " + VanillaOpinion.Length + " opinion limits listed"))
             {
                 throw new Exception("add the game's own limits for each new thought to VanillaMood and VanillaOpinion");
@@ -458,7 +471,7 @@ namespace LRTest
             {
                 LessRebuffSettings settings = new LessRebuffSettings();
                 string fresh = string.Join(", ", RomanceThoughts.All.Select((t, i) => t.key + " " + settings.MoodLimit(i) + "/" + settings.OpinionLimit(i)));
-                Check(Enumerable.Range(0, RomanceThoughts.All.Length).All(i => settings.MoodLimit(i) == 1 && settings.OpinionLimit(i) == VanillaOpinion[i])
+                Check(Enumerable.Range(0, RomanceThoughts.All.Count).All(i => settings.MoodLimit(i) == 1 && settings.OpinionLimit(i) == VanillaOpinion[i])
                     && settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff,
                     "new settings have a limit for every thought, at the defaults: mood 1, opinion as in the game", fresh);
             }
@@ -467,12 +480,12 @@ namespace LRTest
                 Check(false, "new settings have a limit for every thought, at the defaults: mood 1, opinion as in the game", "threw " + e.GetType().Name + ": " + e.Message);
             }
 
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
                 RomanceThought t = RomanceThoughts.All[i];
-                Check(t.moodDef != null && t.opinionDef != null, t.key + ": both thoughts found");
-                Check(t.vanillaMoodLimit == VanillaMood[i] && t.vanillaOpinionLimit == VanillaOpinion[i], t.key + ": vanilla limits recorded",
-                    "mood " + t.vanillaMoodLimit + ", opinion " + t.vanillaOpinionLimit);
+                Check(t.MoodDef != null && t.OpinionDef != null, t.key + ": both thoughts found");
+                Check(t.VanillaMoodLimit == VanillaMood[i] && t.VanillaOpinionLimit == VanillaOpinion[i], t.key + ": vanilla limits recorded",
+                    "mood " + t.VanillaMoodLimit + ", opinion " + t.VanillaOpinionLimit);
             }
 
             string[] keys = new[]
@@ -494,9 +507,9 @@ namespace LRTest
             Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff, "the defaults are the Less Rebuff preset");
             Check(LessRebuffSettings.AllPresets.OrderBy(x => x).SequenceEqual(Enum.GetValues(typeof(LessRebuffSettings.Preset)).Cast<LessRebuffSettings.Preset>().OrderBy(x => x)),
                 "the list of presets the page shows has every preset once", string.Join(", ", LessRebuffSettings.AllPresets));
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
-                ThoughtDef mood = RomanceThoughts.All[i].moodDef;
+                ThoughtDef mood = RomanceThoughts.All[i].MoodDef;
                 ClearAll();
                 Gain(mood, b, c, d);
                 List<Thought_Memory> left = Memories(a, mood);
@@ -514,9 +527,9 @@ namespace LRTest
             RomanceThoughts.Apply(Settings);
             CheckLimits("Vanilla preset", VanillaMood, VanillaOpinion);
             Check(Settings.CurrentPreset() == LessRebuffSettings.Preset.Vanilla, "the Vanilla preset is recognised");
-            for (int i = 0; i < RomanceThoughts.All.Length; i++)
+            for (int i = 0; i < RomanceThoughts.All.Count; i++)
             {
-                ThoughtDef mood = RomanceThoughts.All[i].moodDef;
+                ThoughtDef mood = RomanceThoughts.All[i].MoodDef;
                 ClearAll();
                 Gain(mood, b, c, d);
                 int expected = Math.Min(3, VanillaMood[i]);
@@ -524,7 +537,7 @@ namespace LRTest
                     Describe(Memories(a, mood)));
             }
             // In the game, mood penalties about different people count in full; about the same person, less.
-            ThoughtDef rebuffedMood = RomanceThoughts.All[Rebuffed].moodDef;
+            ThoughtDef rebuffedMood = RomanceThoughts.All[Rebuffed].MoodDef;
             ClearAll();
             Gain(rebuffedMood, b);
             float one = MoodOffsetOf(a, rebuffedMood);
@@ -547,7 +560,7 @@ namespace LRTest
             OpinionStacking("with Less Rebuff + opinion", Rebuffed, 3, 1);
             OpinionStacking("with Less Rebuff + opinion", HadToRebuff, 3, 1);
             // The limit is per person: a penalty about someone else doesn't remove this one.
-            ThoughtDef rebuffedOpinion = RomanceThoughts.All[Rebuffed].opinionDef;
+            ThoughtDef rebuffedOpinion = RomanceThoughts.All[Rebuffed].OpinionDef;
             ClearAll();
             Gain(rebuffedOpinion, b, c);
             Check(Memories(a, rebuffedOpinion, b).Count == 1 && Memories(a, rebuffedOpinion, c).Count == 1,
@@ -559,11 +572,11 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
             Settings.SetMoodLimit(BrokeUp, 3);
             RomanceThoughts.Apply(Settings);
-            Check(RomanceThoughts.All[BrokeUp].moodDef.stackLimit == 3, "a custom mood limit of 3 is applied");
+            Check(RomanceThoughts.All[BrokeUp].MoodDef.stackLimit == 3, "a custom mood limit of 3 is applied");
             Check(Settings.CurrentPreset() == null, "custom settings match no preset");
             ClearAll();
-            Gain(RomanceThoughts.All[BrokeUp].moodDef, b, c, d);
-            Check(Memories(a, RomanceThoughts.All[BrokeUp].moodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
+            Gain(RomanceThoughts.All[BrokeUp].MoodDef, b, c, d);
+            Check(Memories(a, RomanceThoughts.All[BrokeUp].MoodDef).Count == 3, "with a custom limit of 3, three break-ups stack (the game allows 2)");
             ClearAll();
 
             LimitStepChecks();
@@ -576,7 +589,7 @@ namespace LRTest
         private void EventTipChecks()
         {
             RomanceThought t = RomanceThoughts.All[Rebuffed];
-            ThoughtDef moodDef = t.moodDef, opinionDef = t.opinionDef;
+            ThoughtDef moodDef = t.MoodDef, opinionDef = t.OpinionDef;
             ThoughtStage moodStage = moodDef.stages[0], opinionStage = opinionDef.stages[0];
             string description = ("LessRebuff_Event_" + t.key + "_Desc").Translate();
             string moodLabel = moodStage.label.Replace("{0}", "...");
@@ -612,12 +625,12 @@ namespace LRTest
 
             try
             {
-                t.moodDef = null;
+                t.MoodDef = null;
                 lines = TipLines(t);
             }
             finally
             {
-                t.moodDef = moodDef;
+                t.MoodDef = moodDef;
             }
             Check(lines.Length == 3 && lines[1] == "" && lines[2].Quotes(opinionLabel),
                 "with no mood thought, the opinion line still follows a blank line", string.Join(" / ", lines));
@@ -635,7 +648,7 @@ namespace LRTest
             Check(lines.Length == 4 && lines[3].Quotes("snubbed by ..."),
                 "with a labelSocial, the opinion line shows it, with \"...\" for the person", string.Join(" / ", lines));
 
-            Check(t.moodDef == moodDef && moodDef.stages[0] == moodStage && opinionDef.stages[0] == opinionStage && opinionStage.labelSocial == labelSocial,
+            Check(t.MoodDef == moodDef && moodDef.stages[0] == moodStage && opinionDef.stages[0] == opinionStage && opinionStage.labelSocial == labelSocial,
                 "after that, the thoughts are as the game loaded them");
         }
 
@@ -657,7 +670,7 @@ namespace LRTest
         private void PresetStorageChecks()
         {
             RomanceThought t = RomanceThoughts.All[BrokeUp];
-            int vanillaMood = t.vanillaMoodLimit, vanillaOpinion = t.vanillaOpinionLimit;
+            int vanillaMood = t.VanillaMoodLimit, vanillaOpinion = t.VanillaOpinionLimit;
             int newMood = vanillaMood + 2, newOpinion = vanillaOpinion + 2;
 
             // { preset, its mood and opinion limits for BrokeUp once the game's own change }
@@ -673,15 +686,15 @@ namespace LRTest
                 int gotMood, gotOpinion;
                 try
                 {
-                    t.vanillaMoodLimit = newMood;
-                    t.vanillaOpinionLimit = newOpinion;
+                    t.VanillaMoodLimit = newMood;
+                    t.VanillaOpinionLimit = newOpinion;
                     gotMood = Settings.MoodLimit(BrokeUp);
                     gotOpinion = Settings.OpinionLimit(BrokeUp);
                 }
                 finally
                 {
-                    t.vanillaMoodLimit = vanillaMood;
-                    t.vanillaOpinionLimit = vanillaOpinion;
+                    t.VanillaMoodLimit = vanillaMood;
+                    t.VanillaOpinionLimit = vanillaOpinion;
                 }
                 Check(gotMood == mood && gotOpinion == opinion,
                     preset + " preset: when the game's own BrokeUp limits change from " + vanillaMood + " and " + vanillaOpinion + " to " + newMood + " and " + newOpinion + ", its limits are " + mood + " and " + opinion,
@@ -692,14 +705,14 @@ namespace LRTest
             int moodAfter;
             try
             {
-                t.vanillaMoodLimit = 1;
+                t.VanillaMoodLimit = 1;
                 Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
-                t.vanillaMoodLimit = newMood;
+                t.VanillaMoodLimit = newMood;
                 moodAfter = Settings.MoodLimit(BrokeUp);
             }
             finally
             {
-                t.vanillaMoodLimit = vanillaMood;
+                t.VanillaMoodLimit = vanillaMood;
             }
             Check(moodAfter == 1, "Less Rebuff preset: a mood limit of 1 picked while the game's own was also 1 stays 1 when the game's changes", "got " + moodAfter);
 
@@ -708,19 +721,19 @@ namespace LRTest
             Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuffOpinion);
             mod.WriteSettings();
             string xml = File.ReadAllText(SettingsPath());
-            string[] alreadyOne = Enumerable.Range(0, RomanceThoughts.All.Length).Where(i => VanillaOpinion[i] == 1).Select(i => RomanceThoughts.All[i].key).ToArray();
+            string[] alreadyOne = Enumerable.Range(0, RomanceThoughts.All.Count).Where(i => VanillaOpinion[i] == 1).Select(i => RomanceThoughts.All[i].key).ToArray();
             Check(alreadyOne.All(k => xml.Contains("<opinion_" + k + ">1</opinion_" + k + ">")),
                 "Less Rebuff + opinion saves 1, not vanilla, for " + string.Join(", ", alreadyOne) + ", whose limit in the game is also 1", xml);
             LessRebuffSettings loaded = LoadedModManager.ReadModSettings<LessRebuffSettings>(mod.Content.FolderName, mod.GetType().Name);
             int loadedOpinion;
             try
             {
-                t.vanillaOpinionLimit = newOpinion;
+                t.VanillaOpinionLimit = newOpinion;
                 loadedOpinion = loaded.OpinionLimit(BrokeUp);
             }
             finally
             {
-                t.vanillaOpinionLimit = vanillaOpinion;
+                t.VanillaOpinionLimit = vanillaOpinion;
             }
             Check(loadedOpinion == 1, "loaded back, those 1s stay 1 when the game's own limit changes", "got " + loadedOpinion);
 
@@ -737,7 +750,7 @@ namespace LRTest
             Check(zero == 1 && minusFive == 1 && opinionZero == 1 && followsGame == VanillaMood[Rebuffed],
                 "setting a limit of 0 or -5 stores 1, and -1 follows the game, as loading the settings would",
                 "mood 0 -> " + zero + ", mood -5 -> " + minusFive + ", opinion 0 -> " + opinionZero + ", mood -1 -> " + followsGame);
-            Check(t.vanillaMoodLimit == VanillaMood[BrokeUp] && t.vanillaOpinionLimit == VanillaOpinion[BrokeUp], "after that, the recorded game limits are as the game loaded them");
+            Check(t.VanillaMoodLimit == VanillaMood[BrokeUp] && t.VanillaOpinionLimit == VanillaOpinion[BrokeUp], "after that, the recorded game limits are as the game loaded them");
         }
 
         // The settings page's [-] and [+] buttons, also for a game limit below 1, which only another mod would set: 0
@@ -832,11 +845,11 @@ namespace LRTest
             Check(LRLanguageSwitch.Switched, "the game was started after the change of language");
             Check(LRLanguageSwitch.DefsBefore != null && RomanceThoughts.All.Select((t, i) => LiveMood(i)).All(def => !LRLanguageSwitch.DefsBefore.Contains(def)),
                 "the change of language made the game load new thoughts");
-            string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.moodDef != LiveMood(i) || t.opinionDef != LiveOpinion(i)).Select(t => t.key));
+            string stale = string.Join(", ", RomanceThoughts.All.Where((t, i) => t.MoodDef != LiveMood(i) || t.OpinionDef != LiveOpinion(i)).Select(t => t.key));
             Check(stale.Length == 0, "the mod, and its settings page, use the thoughts the game loaded after the change", "still the old ones: " + stale);
-            Check(RomanceThoughts.All.Select((t, i) => t.vanillaMoodLimit == VanillaMood[i] && t.vanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
+            Check(RomanceThoughts.All.Select((t, i) => t.VanillaMoodLimit == VanillaMood[i] && t.VanillaOpinionLimit == VanillaOpinion[i]).All(x => x),
                 "the game's own limits are recorded again from the new thoughts, not from the ones the mod changed",
-                string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.vanillaMoodLimit + "/" + t.vanillaOpinionLimit)));
+                string.Join(", ", RomanceThoughts.All.Select(t => t.key + " " + t.VanillaMoodLimit + "/" + t.VanillaOpinionLimit)));
         }
 
         // After main: the game applied the saved settings at startup.
@@ -889,7 +902,7 @@ namespace LRTest
         private void MakePawns()
         {
             Map map = Find.CurrentMap;
-            List<ThoughtDef> defs = RomanceThoughts.All.SelectMany(t => new[] { t.moodDef, t.opinionDef }).ToList();
+            List<ThoughtDef> defs = RomanceThoughts.All.SelectMany(t => new[] { t.MoodDef, t.OpinionDef }).ToList();
             Pawn Make()
             {
                 for (int attempt = 0; attempt < 20; attempt++)
@@ -918,8 +931,8 @@ namespace LRTest
         {
             foreach (RomanceThought t in RomanceThoughts.All)
             {
-                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.moodDef);
-                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.opinionDef);
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.MoodDef);
+                a.needs.mood.thoughts.memories.RemoveMemoriesOfDef(t.OpinionDef);
             }
         }
 
