@@ -42,11 +42,29 @@
   </ItemGroup>
 
   <!--
-    Folder holding RimWorld 1.7's Assembly-CSharp.dll and UnityStubs.dll.
+    RimWorld's install folder, where Steam puts it by default; the game's DLLs and Mods folder are found from it.
+    Another Steam library (D:\SteamLibrary, say): dotnet build -p:RimWorldInstallDir="/path/to/RimWorld"
+    Only the macOS default is tested. On Linux the first of Steam's two usual folders that exists is used.
+  -->
+  <PropertyGroup Condition="'$(RimWorldInstallDir)' == ''">
+    <RimWorldInstallDir Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/</RimWorldInstallDir>
+    <RimWorldInstallDir Condition="$([MSBuild]::IsOSPlatform('Windows'))">$(MSBuildProgramFiles32)\Steam\steamapps\common\RimWorld\</RimWorldInstallDir>
+    <RimWorldInstallDir Condition="$([MSBuild]::IsOSPlatform('Linux')) And Exists('$(HOME)/.local/share/Steam/steamapps/common/RimWorld')">$(HOME)/.local/share/Steam/steamapps/common/RimWorld/</RimWorldInstallDir>
+    <RimWorldInstallDir Condition="$([MSBuild]::IsOSPlatform('Linux')) And '$(RimWorldInstallDir)' == ''">$(HOME)/.steam/steam/steamapps/common/RimWorld/</RimWorldInstallDir>
+  </PropertyGroup>
+  <PropertyGroup>
+    <_RimWorldInstall Condition="'$(RimWorldInstallDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldInstallDir)'))</_RimWorldInstall>
+  </PropertyGroup>
+
+  <!--
+    The folder holding RimWorld 1.7's Assembly-CSharp.dll and UnityStubs.dll. 1.7 keeps them beside the game's
+    executable, not in a *_Data/Managed folder as before: in RimWorld.app/Contents/MacOS on macOS, and in the install
+    folder itself on Windows, as 1.7 mod templates reference them. Linux is assumed to match Windows.
     Override with: dotnet build -p:RimWorldManagedDir="/path/to/folder"
   -->
-  <PropertyGroup Condition="'$(RimWorldManagedDir)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">
-    <RimWorldManagedDir>$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/RimWorld.app/Contents/MacOS/</RimWorldManagedDir>
+  <PropertyGroup Condition="'$(RimWorldManagedDir)' == '' And '$(_RimWorldInstall)' != ''">
+    <RimWorldManagedDir Condition="$([MSBuild]::IsOSPlatform('OSX'))">$(_RimWorldInstall)RimWorld.app/Contents/MacOS/</RimWorldManagedDir>
+    <RimWorldManagedDir Condition="!$([MSBuild]::IsOSPlatform('OSX'))">$(_RimWorldInstall)</RimWorldManagedDir>
   </PropertyGroup>
   <PropertyGroup>
     <_RimWorldDir Condition="'$(RimWorldManagedDir)' != ''">$([MSBuild]::EnsureTrailingSlash('$(RimWorldManagedDir)'))</_RimWorldDir>
@@ -64,7 +82,7 @@
   </ItemGroup>
 
   <Target Name="CheckRimWorldManagedDir" BeforeTargets="ResolveAssemblyReferences" Condition="!Exists('$(_RimWorldDir)Assembly-CSharp.dll')">
-    <Error Text="RimWorld 1.7's Assembly-CSharp.dll was not found in '$(_RimWorldDir)'. Pass the folder that holds it (with UnityStubs.dll): dotnet build -p:RimWorldManagedDir=&quot;/path/to/folder&quot;" />
+    <Error Text="RimWorld 1.7's Assembly-CSharp.dll was not found in '$(_RimWorldDir)'. Pass the game's install folder (dotnet build -p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the folder that holds the DLL, with UnityStubs.dll (dotnet build -p:RimWorldManagedDir=&quot;/path/to/folder&quot;)" />
   </Target>
 
   <!--
@@ -72,15 +90,15 @@
       dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
     It mirrors the "Less Rebuff" folder into Mods/LessRebuff-Configurable and deletes files there that aren't in the
     repository, so an upload holds exactly the mod's files (no .DS_Store).
-    On macOS the Mods folder of the default Steam install is used; elsewhere pass -p:RimWorldModsDir="/path/to/Mods".
+    The Mods folder is the one in RimWorld's install folder (see RimWorldInstallDir); or pass -p:RimWorldModsDir="/path/to/Mods".
     After the first upload, RimWorld writes About/PublishedFileId.txt into that copy; the next deploy copies it back here,
     to be committed, so that later uploads update the same Workshop item.
   -->
   <PropertyGroup>
     <RimWorldModFolderName Condition="'$(RimWorldModFolderName)' == ''">LessRebuff-Configurable</RimWorldModFolderName>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(RimWorldModsDir)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">
-    <RimWorldModsDir>$(HOME)/Library/Application Support/Steam/steamapps/common/RimWorld/Mods/</RimWorldModsDir>
+  <PropertyGroup Condition="'$(RimWorldModsDir)' == '' And '$(_RimWorldInstall)' != ''">
+    <RimWorldModsDir>$(_RimWorldInstall)Mods/</RimWorldModsDir>
   </PropertyGroup>
 
   <Target Name="DeployToRimWorld" AfterTargets="Build" Condition="'$(DeployToRimWorld)' == 'true'">
@@ -94,7 +112,7 @@
     </PropertyGroup>
     <!-- The deploy copies the mod folder, whose DLL only a Release build writes: any other would deploy an old one. -->
     <Error Condition="'$(Configuration)' != 'Release'" Text="Deploy a Release build, whose DLL is the one in the mod folder: dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true" />
-    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the folder: dotnet build -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
+    <Error Condition="'$(_LrModsDir)' == '' Or !Exists('$(_LrModsDir)')" Text="RimWorld's Mods folder was not found at '$(_LrModsDir)'. Pass the game's install folder (-p:RimWorldInstallDir=&quot;/path/to/RimWorld&quot;) or the Mods folder: dotnet build -c Release -p:DeployToRimWorld=true -p:RimWorldModsDir=&quot;/path/to/RimWorld/Mods&quot;" />
 
     <!-- The Workshop ID that RimWorld wrote after the first upload. -->
     <Copy Condition="'$(_LrCopyIdBack)' == 'true'" SourceFiles="$(_LrIdThere)" DestinationFolder="$(_LrModRoot)About" />

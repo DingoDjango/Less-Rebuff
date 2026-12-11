@@ -49,11 +49,17 @@ The mod's DLL, `Less Rebuff/1.7/Assemblies/LessRebuff.dll`, is built from `Sourc
 dotnet build Source/LessRebuff -c Release
 ```
 
-On macOS the project finds RimWorld in Steam's default place. Elsewhere, pass the folder that holds those DLLs with `-p:RimWorldManagedDir="/path/to/folder"`.
+The project looks for RimWorld where Steam installs it by default:
+
+- macOS: `~/Library/Application Support/Steam/steamapps/common/RimWorld`
+- Windows: `C:\Program Files (x86)\Steam\steamapps\common\RimWorld`
+- Linux: `~/.local/share/Steam/steamapps/common/RimWorld`, or else `~/.steam/steam/steamapps/common/RimWorld`
+
+Only the macOS one is tested. RimWorld 1.7 keeps those DLLs beside the game's executable, no longer in a `Managed` folder: in `RimWorld.app/Contents/MacOS` on macOS, and in the install folder itself on Windows, as 1.7 mod templates use them. Linux is assumed to match Windows. For a game installed elsewhere, such as in another Steam library, pass its folder with `-p:RimWorldInstallDir="/path/to/RimWorld"`, or the folder that holds the DLLs with `-p:RimWorldManagedDir="/path/to/folder"`.
 
 Only a Release build writes the mod's DLL. Any other build, such as a plain `dotnet build` or Rider's Build (Debug by default), goes to `Source/LessRebuff/bin/Debug/` and leaves the committed DLL alone.
 
-To also copy the mod into RimWorld's `Mods` folder (as `Mods/LessRebuff-Configurable`), ready to try or to upload to the Steam Workshop:
+To also copy the mod into the `Mods` folder of that install (as `Mods/LessRebuff-Configurable`), ready to try or to upload to the Steam Workshop:
 
 ```bash
 dotnet build Source/LessRebuff -c Release -p:DeployToRimWorld=true
