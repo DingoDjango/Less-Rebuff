@@ -27,7 +27,7 @@ namespace LRTest
         private static readonly int[] VanillaMood = { 5, 5, 2, 2, 2, 5 };
         private static readonly int[] VanillaOpinion = { 5, 5, 1, 1, 1, 1 };
         // The thoughts the tests pick out, by their index in RomanceThoughts.All; StartupChecks checks they still match.
-        private const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2, Divorced = 4;
+        internal const int Rebuffed = 0, HadToRebuff = 1, BrokeUp = 2, Divorced = 4;
 
         // Dialog_ModSettings: a 900 x 700 window with an 18 margin gives the mod 864 x 584 below its title.
         private static readonly Rect SettingsRect = new Rect(0f, 40f, 864f, 584f);
@@ -497,6 +497,12 @@ namespace LRTest
                 .Select(n => n.key + " = " + n.index + (n.index < RomanceThoughts.All.Count ? ", which is " + RomanceThoughts.All[n.index].key : "")).ToArray();
             Check(misnamed.Length == 0, "the thought indexes the tests name match the mod's thoughts", "wrong: " + string.Join("; ", misnamed));
 
+            // Before anything below reads the game's limits: these checks put the game's own limits back afterward.
+            if (scenario == "main")
+            {
+                LateChangeChecks();
+            }
+
             // New settings, as for a player without a settings file: a limit for every thought, at the defaults.
             try
             {
@@ -903,6 +909,41 @@ namespace LRTest
         private static ThoughtDef LiveMood(int i) => DefDatabase<ThoughtDef>.GetNamed(RomanceThoughts.All[i].moodDefName);
         private static ThoughtDef LiveOpinion(int i) => DefDatabase<ThoughtDef>.GetNamed(RomanceThoughts.All[i].opinionDefName);
 
+        /// <summary>
+        /// From <see cref="LRLateChange"/>: as the game started, another mod changed the Rebuffed thoughts' limits after
+        /// every mod's startup code had run. Less Rebuff must count the changes as the game's own limits, and its settings
+        /// must still win: by default, mood 1, and opinion as in the game. The game's own limits and the default settings
+        /// are put back afterward, for the checks that follow.
+        /// </summary>
+        private void LateChangeChecks()
+        {
+            RomanceThought t = RomanceThoughts.All[Rebuffed];
+            ThoughtDef mood = LiveMood(Rebuffed), opinion = LiveOpinion(Rebuffed);
+            try
+            {
+                Check(t.VanillaMoodLimit == LRLateChange.Mood && mood.stackLimit == 1,
+                    "a mood limit another mod changes in a callback its startup code defers counts as the game's own, and the settings' limit applies after it",
+                    "recorded " + t.VanillaMoodLimit + ", in effect " + mood.stackLimit + "; expected " + LRLateChange.Mood + " and 1");
+                Check(t.VanillaOpinionLimit == LRLateChange.Opinion && opinion.stackLimitForSameOtherPawn == LRLateChange.Opinion,
+                    "an opinion limit another mod changes in a long event its startup code queues counts as the game's own, and the settings, which follow it, keep it",
+                    "recorded " + t.VanillaOpinionLimit + ", in effect " + opinion.stackLimitForSameOtherPawn + "; expected " + LRLateChange.Opinion + " for both");
+                Settings.ApplyPreset(LessRebuffSettings.Preset.Vanilla);
+                RomanceThoughts.Apply(Settings);
+                Check(mood.stackLimit == LRLateChange.Mood && opinion.stackLimitForSameOtherPawn == LRLateChange.Opinion,
+                    "the Vanilla preset then gives the limits the other mod set",
+                    "mood " + mood.stackLimit + ", opinion " + opinion.stackLimitForSameOtherPawn);
+            }
+            finally
+            {
+                mood.stackLimit = VanillaMood[Rebuffed];
+                opinion.stackLimitForSameOtherPawn = VanillaOpinion[Rebuffed];
+                t.VanillaMoodLimit = VanillaMood[Rebuffed];
+                t.VanillaOpinionLimit = VanillaOpinion[Rebuffed];
+                Settings.ApplyPreset(LessRebuffSettings.Preset.LessRebuff);
+                RomanceThoughts.Apply(Settings);
+            }
+        }
+
         // After reload, from the main menu: the language was changed, so the game loaded new thoughts. The mod must use
         // those, and have given them the settings' limits; ReloadChecks follows.
         private void LanguageChecks()
@@ -1069,6 +1110,31 @@ namespace LRTest
                 Log.Message("[LRTEST] asking Less Rebuff for the thoughts before the game has loaded its defs");
                 RomanceThoughts.FindDefs();
             }
+        }
+    }
+
+    /// <summary>
+    /// For -lrtest=main: changes the Rebuffed thoughts' limits late in startup, as another mod's startup code can: the
+    /// mood limit in a callback it defers with ExecuteWhenFinished, the opinion limit in a long event it queues. Both
+    /// run after every mod's startup code. LRTestComponent.LateChangeChecks checks what Less Rebuff makes of them.
+    /// </summary>
+    [StaticConstructorOnStartup]
+    public static class LRLateChange
+    {
+        /// <summary>Limits that are neither the game's own nor ones the default settings give.</summary>
+        public const int Mood = 7, Opinion = 6;
+
+        static LRLateChange()
+        {
+            if (!GenCommandLine.TryGetCommandLineArg("lrtest", out string scenario) || scenario != "main")
+            {
+                return;
+            }
+            RomanceThought t = RomanceThoughts.All[LRTestComponent.Rebuffed];
+            ThoughtDef mood = DefDatabase<ThoughtDef>.GetNamed(t.moodDefName), opinion = DefDatabase<ThoughtDef>.GetNamed(t.opinionDefName);
+            Log.Message("[LRTEST] changing " + t.key + "'s limits late in startup, as another mod's startup code can");
+            LongEventHandler.ExecuteWhenFinished(() => mood.stackLimit = Mood);
+            LongEventHandler.QueueLongEvent(() => opinion.stackLimitForSameOtherPawn = Opinion, null, false, null);
         }
     }
 

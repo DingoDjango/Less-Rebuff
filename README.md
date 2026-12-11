@@ -39,7 +39,7 @@ The mod changes two fields of the game's thoughts each time the game has loaded 
 - A mood thought's `stackLimit` caps how many of it a colonist can have at once. Past the limit, the oldest goes.
 - An opinion thought's `stackLimitForSameOtherPawn` caps how many of it a colonist can have about one person, which is all that person's opinion counts. Its `stackLimit` (300) counts across everyone and is left alone: lowering it would make a colonist forget one person's penalty when another gave the same one.
 
-The game reads both each time a colonist gains the thought. Before changing them, the mod records the values the game loaded, which the Vanilla preset and the "vanilla" values on the settings page use. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1.
+The game reads both each time a colonist gains the thought. The mod changes them once the game has loaded and every mod's startup code has run, what that code defers included. Before that, it records the values the thoughts have then, which the Vanilla preset and the "vanilla" values on the settings page use. So a change another mod makes as the game starts counts as the game's own limit, and your settings still apply after it. A limit you set to the game's own value is saved as "vanilla", so it follows the game if a later version or another mod changes it. The presets save what they say: Vanilla follows the game, as do Less Rebuff's opinion limits, and every 1 stays 1, even where the game's own limit is also 1.
 
 ## Building
 

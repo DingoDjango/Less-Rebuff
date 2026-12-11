@@ -25,10 +25,16 @@ namespace LessRebuff
         /// <summary>The opinion thought, found once the game has loaded its defs; null if the game has none.</summary>
         public ThoughtDef OpinionDef { get; internal set; }
 
-        /// <summary>The mood thought's <see cref="ThoughtDef.stackLimit"/> as the game loaded it.</summary>
+        /// <summary>
+        /// The mood thought's <see cref="ThoughtDef.stackLimit"/> as the game loaded it, with any change other mods made
+        /// as the game started, before this mod changed it.
+        /// </summary>
         public int VanillaMoodLimit { get; internal set; }
 
-        /// <summary>The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> as the game loaded it.</summary>
+        /// <summary>
+        /// The opinion thought's <see cref="ThoughtDef.stackLimitForSameOtherPawn"/> as the game loaded it, with any change
+        /// other mods made as the game started, before this mod changed it.
+        /// </summary>
         public int VanillaOpinionLimit { get; internal set; }
 
         public RomanceThought(string key, string moodDefName, string opinionDefName)
@@ -65,8 +71,11 @@ namespace LessRebuff
 
         private static bool defsFound;
 
+        // Set each time the game resolves its defs, cleared once the mod has applied its limits to them.
+        private static bool applyPending;
+
         /// <summary>
-        /// Finds the thoughts and records their limits as the game loaded them, before this mod changes them. Does nothing
+        /// Finds the thoughts and records their limits as they are, before this mod changes them. Does nothing
         /// until the game has finished loading its defs, so a call made earlier can't leave the mod without them; then
         /// runs once per load (see <see cref="OnDefsLoaded"/>).
         /// </summary>
@@ -101,11 +110,36 @@ namespace LessRebuff
         }
 
         /// <summary>
-        /// Called by <see cref="LessRebuffDef"/> each time the game has loaded its defs: at startup, and after a change of
-        /// language or a hot reload, which replace every thought. Finds the new ones and gives them the settings' limits.
+        /// Called by <see cref="LessRebuffDef"/> each time the game resolves its defs, while it loads them: at startup,
+        /// and on a change of language or a hot reload, which replace every thought. Has <see cref="OnDefsLoaded"/> run
+        /// once the load, and what other mods do right after it, are done.
+        /// </summary>
+        internal static void QueueOnDefsLoaded()
+        {
+            applyPending = true;
+            // When a load ends, the game runs the callbacks queued with ExecuteWhenFinished in one pass, and a callback
+            // queued during the pass joins its end. The game runs every mod's startup code in that pass, and anything that
+            // code defers this way runs later in it. Queued from the pass after the startup code, as the second callback
+            // here is, a long event runs once the pass is done, and after any long event that code queued. Until then the
+            // game is paused, and with no text, the event shows nothing.
+            LongEventHandler.ExecuteWhenFinished(() => LongEventHandler.ExecuteWhenFinished(() =>
+                LongEventHandler.QueueLongEvent(OnDefsLoaded, null, false, null, showExtraUIInfo: false, forceHideUI: true)));
+        }
+
+        /// <summary>
+        /// Run after each load (see <see cref="QueueOnDefsLoaded"/>). Finds the thoughts the game loaded, records their
+        /// limits, other mods' changes included, and gives them the settings' limits.
         /// </summary>
         internal static void OnDefsLoaded()
         {
+            // Two loads in a row, such as a change of language that startup code asks for, queue two of these, which both
+            // run after the second load. Only the first does anything: the second would record the mod's own limits as
+            // the game's.
+            if (!applyPending)
+            {
+                return;
+            }
+            applyPending = false;
             defsFound = false;
             if (LessRebuffMod.Settings == null)
             {

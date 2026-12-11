@@ -10,7 +10,9 @@ LOG_DIR=${LOG_DIR:-"$HOME/Library/Application Support/Ludeon Studios/RimWorld by
 WORK=${LR_TEST_DIR:-"${TMPDIR:-/tmp}/lessrebuff-ingame-tests"}
 TIMEOUT=${LR_TEST_TIMEOUT:-300}
 
-GAME="$RIMWORLD_DIR/RimWorld.app/Contents/MacOS/RimWorld"
+# The game's executable, and the DLLs the mod and the harness are built against, which must be that game's.
+MANAGED_DIR="$RIMWORLD_DIR/RimWorld.app/Contents/MacOS"
+GAME="$MANAGED_DIR/RimWorld"
 MODS="$RIMWORLD_DIR/Mods"
 MOD_COPY="$MODS/LRTest_LessRebuff"
 HARNESS_COPY="$MODS/LRTest_Harness"
@@ -63,8 +65,8 @@ for about in "$MODS"/*/About/About.xml; do
 done
 
 echo "Building the mod and the harness"
-dotnet build "$ROOT/Source/LessRebuff" -c Release --disable-build-servers -nologo -v quiet
-dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -nologo -v quiet
+# The harness references the mod's project, so this builds both, and the property reaches both.
+dotnet build "$ROOT/Tests/InGame/Harness" -c Release --disable-build-servers -nologo -v quiet "-p:RimWorldManagedDir=$MANAGED_DIR/"
 
 # Every launch of the game rotates Player.log into Player-prev.log: keep both, and put them back at the end.
 mkdir -p "$BACKUP" "$RESULTS"
