@@ -210,6 +210,28 @@ namespace LRTest
             Check(mod.assemblies.loadedAssemblies.Any(x => x.GetName().Name == "LessRebuff"), "the game loaded LessRebuff.dll");
             Check(!Log.Messages.Any(m => m.text != null && m.text.Contains("[Less Rebuff]")), "the mod logged no warnings at startup");
 
+            // The game's own limits below are listed per thought, so a thought added to the mod needs its limits here.
+            if (!Check(VanillaMood.Length == RomanceThoughts.All.Length && VanillaOpinion.Length == RomanceThoughts.All.Length,
+                "the tests list the game's own limits for each of the mod's " + RomanceThoughts.All.Length + " thoughts",
+                VanillaMood.Length + " mood and " + VanillaOpinion.Length + " opinion limits listed"))
+            {
+                throw new Exception("add the game's own limits for each new thought to VanillaMood and VanillaOpinion");
+            }
+
+            // New settings, as for a player without a settings file: a limit for every thought, at the defaults.
+            try
+            {
+                LessRebuffSettings settings = new LessRebuffSettings();
+                string fresh = string.Join(", ", RomanceThoughts.All.Select((t, i) => t.key + " " + settings.MoodLimit(i) + "/" + settings.OpinionLimit(i)));
+                Check(Enumerable.Range(0, RomanceThoughts.All.Length).All(i => settings.MoodLimit(i) == 1 && settings.OpinionLimit(i) == VanillaOpinion[i])
+                    && settings.CurrentPreset() == LessRebuffSettings.Preset.LessRebuff,
+                    "new settings have a limit for every thought, at the defaults: mood 1, opinion as in the game", fresh);
+            }
+            catch (Exception e)
+            {
+                Check(false, "new settings have a limit for every thought, at the defaults: mood 1, opinion as in the game", "threw " + e.GetType().Name + ": " + e.Message);
+            }
+
             for (int i = 0; i < RomanceThoughts.All.Length; i++)
             {
                 RomanceThought t = RomanceThoughts.All[i];

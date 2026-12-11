@@ -29,14 +29,24 @@ namespace LessRebuff
             LessRebuffOpinion,
         }
 
-        // Indexed like RomanceThoughts.All. The defaults are the LessRebuff preset, so a player updating from the original
-        // mod sees no change. Vanilla follows the game's own limit; a limit set to the game's own value with the page's
-        // buttons is kept as Vanilla too. A preset keeps its own values (see ApplyPreset).
-        private readonly int[] moodLimits = { 1, 1, 1, 1, 1, 1 };
-        private readonly int[] opinionLimits = { Vanilla, Vanilla, Vanilla, Vanilla, Vanilla, Vanilla };
-
+        // The defaults are the LessRebuff preset, so a player updating from the original mod sees no change. Loading the
+        // settings uses them for a limit the file doesn't have, and saving leaves out a limit equal to its default.
         private const int DefaultMoodLimit = 1;
         private const int DefaultOpinionLimit = Vanilla;
+
+        // One limit per thought, indexed like RomanceThoughts.All and sized from it, so a thought added there gets a limit
+        // here. Vanilla follows the game's own limit; a limit set to the game's own value with the page's buttons is kept
+        // as Vanilla too. A preset keeps its own values (see ApplyPreset).
+        private readonly int[] moodLimits = Filled(DefaultMoodLimit);
+        private readonly int[] opinionLimits = Filled(DefaultOpinionLimit);
+
+        // RomanceThoughts.All is built from names alone, so this is safe at any time: the game's defs are looked up later.
+        private static int[] Filled(int limit)
+        {
+            int[] limits = new int[RomanceThoughts.All.Length];
+            Array.Fill(limits, limit);
+            return limits;
+        }
 
         /// <summary>The mood limit in effect for <see cref="RomanceThoughts.All"/>[i].</summary>
         public int MoodLimit(int i)
